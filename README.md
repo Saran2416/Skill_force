@@ -2,23 +2,59 @@
 
 SkillForce is a React + FastAPI learning and career-planning application. It compares a learner profile with a target role, recommends next steps, and adjusts the roadmap after assessments.
 
-The frontend is a Vite + React + Tailwind app in `frontend/`; the backend is a FastAPI REST API in `server/` that reuses the existing agent, data, and storage modules.
+## Project Overview & Problem Solved
 
-## Quick start (macOS/Linux)
+Career planning usually means juggling job descriptions, scattered learning resources, and manual progress tracking. SkillForce turns a learner profile into a concrete plan: it derives role requirements, measures skill gaps, builds an ordered roadmap, and updates that plan when assessments change the learner's level.
+
+The frontend is a Vite + React + Tailwind app in `frontend/`; the backend is a FastAPI REST API in `server/` that reuses the agent, data, and storage modules.
+
+## Key Features
+
+- Account-based profiles with optional skills; an empty skill list still produces a from-scratch roadmap.
+- Curated and AI-estimated role requirements with confidence labelling.
+- Skill-gap analysis with priority-weighted readiness scoring and interactive current-vs-required comparisons.
+- Dependency-map dashboard, requirement matrix, checkpoint timeline, and focused quiz/simulation UI in a unified dark control-plane theme.
+- Assessments that update skill levels, flag revision steps, and log agent activity.
+- Mentor chat with contextual explanations of system changes.
+- SQLite persistence, offline mock mode by default, and optional live LLM providers.
+
+## Tech Stack Used
+
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Recharts.
+- **Backend:** Python, FastAPI, Pydantic, Uvicorn.
+- **Data:** SQLite via `storage/db.py`, curated role/company data in `data/`.
+- **AI:** `contracts/llm.py` adapter for Anthropic Claude or OpenAI, with a deterministic offline mock.
+- **Testing:** pytest and `npm run build` (TypeScript + Vite).
+
+## How to Run the Project
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 cd frontend && npm install && cd ..
 
-# terminal 1 — API server (mock LLM, demo mode)
+# terminal 1 — API server (offline mock mode, demo mode)
 USE_MOCK_LLM=1 UI_FIXTURE=1 python -m uvicorn server.app:app --port 8000
 
 # terminal 2 — frontend dev server
 cd frontend && npm run dev
 ```
 
-Open <http://localhost:5173> and click **Continue with demo account**. Windows instructions and full options are below.
+Open <http://localhost:5173> and click **Continue with demo account**. Windows setup, production mode, and API details are documented below.
+
+## AI Tools Used & Their Contribution
+
+SkillForce uses one LLM adapter (`contracts/llm.py`). It defaults to a deterministic offline mock, so no API key is needed; setting `USE_MOCK_LLM=0` enables Anthropic Claude or OpenAI. Agents use it to:
+
+- infer and normalise learner skills and proficiency signals (`agents/skill_analyst/`);
+- generate company-specific role requirements, tools, and certifications (`agents/company_intel/`);
+- create mini-projects and practice tasks for each roadmap checkpoint (`agents/planner/`);
+- generate and validate multiple-choice quizzes (`agents/assessor/`);
+- produce contextual mentor replies and roadmap explanations (`agents/mentor/`).
+
+## Demo Link
+
+No public demo URL is published. Use **Continue with demo account** after starting the app locally, or deploy your own instance with the Vercel instructions below.
 
 ## Requirements
 
