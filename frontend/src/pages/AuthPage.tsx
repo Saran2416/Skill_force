@@ -1,21 +1,13 @@
 import { useState } from "react";
 import { api, apiErrorMessage } from "../api";
-import type { SessionResponse, Theme } from "../types";
-import { Alert, Card, Pill, ThemeToggle } from "../components/ui";
+import type { SessionResponse } from "../types";
+import { Alert, Card, Pill } from "../components/ui";
 
 /**
  * Authentication screen: sign in, create account, and (in fixture mode)
  * one-click demo access.
  */
-export default function AuthPage({
-  onAuthed,
-  theme,
-  onThemeChange,
-}: {
-  onAuthed: (s: SessionResponse) => void;
-  theme: Theme;
-  onThemeChange: (theme: Theme) => void;
-}) {
+export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) => void }) {
   const [tab, setTab] = useState<"login" | "signup">("login");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,19 +69,15 @@ export default function AuthPage({
   const demo = () => void finish(() => api.post<SessionResponse>("/auth/demo"));
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
-      <div className="flex flex-wrap items-start justify-between gap-5">
-        <div>
-          <h1 className="mb-1">
-            SkillForce: <span className="text-[var(--sf-accent)]">Career Accelerator</span>
-          </h1>
-          <p className="sf-muted">
-            Sign in or create an account to build your personalized career roadmap.
-          </p>
-        </div>
-        <div className="shrink-0">
-          <ThemeToggle theme={theme} onChange={onThemeChange} />
-        </div>
+    <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
+      <div className="max-w-2xl">
+        <p className="sf-eyebrow">Control plane / Access</p>
+        <h1>
+          SkillForce: <span className="text-[var(--sf-accent)]">Career Accelerator</span>
+        </h1>
+        <p className="sf-muted">
+          Sign in or create an account to build your personalized career roadmap.
+        </p>
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.15fr_1fr]">
@@ -132,7 +120,7 @@ export default function AuthPage({
         </div>
 
         <Card className="p-6">
-          <div className="flex gap-2 border-b border-[var(--sf-border)] pb-3">
+          <div className="flex gap-2 border-b border-[var(--sf-border-soft)] pb-3">
             {(["login", "signup"] as const).map((t) => (
               <button
                 key={t}
@@ -140,7 +128,7 @@ export default function AuthPage({
                   setTab(t);
                   setError(null);
                 }}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                className={`rounded px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider transition ${
                   tab === t
                     ? "bg-[var(--sf-pill-bg)] text-[var(--sf-tab-active)]"
                     : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"

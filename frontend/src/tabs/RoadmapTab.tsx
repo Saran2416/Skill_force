@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AppState, StepStatus } from "../types";
-import { Alert, Card, Metric } from "../components/ui";
+import { Alert, Card, Metric, Pill } from "../components/ui";
 import { ProgressBar } from "../components/inputs";
 
 const STATUS_BADGES: Record<StepStatus, string> = {
@@ -10,11 +10,26 @@ const STATUS_BADGES: Record<StepStatus, string> = {
   revision: "Needs Revision",
 };
 
+const STATUS_COLOR: Record<StepStatus, string> = {
+  todo: "var(--sf-muted)",
+  doing: "var(--sf-accent)",
+  done: "var(--sf-success)",
+  revision: "var(--sf-danger)",
+};
+
+const STATUS_BACKGROUND: Record<StepStatus, string> = {
+  todo: "var(--sf-surface-strong)",
+  doing: "var(--sf-pill-bg)",
+  done: "var(--sf-success-bg)",
+  revision: "var(--sf-danger-bg)",
+};
+
 export default function RoadmapTab({ state }: { state: AppState }) {
   const roadmap = state.roadmap;
 
   // Practice-task checkboxes are UI-local and are not persisted to the server.
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
 
   if (!roadmap || roadmap.steps.length === 0) {
     return (
@@ -26,131 +41,225 @@ export default function RoadmapTab({ state }: { state: AppState }) {
 
   const steps = [...roadmap.steps].sort((a, b) => a.order - b.order);
   const doneSteps = steps.filter((s) => s.status === "done").length;
-
-  const badgeStyle = (status: StepStatus) => {
-    switch (status) {
-      case "revision":
-        return "bg-[var(--sf-danger-bg)] text-[var(--sf-danger)] border border-[var(--sf-danger)]/40";
-      case "done":
-        return "bg-[var(--sf-success-bg)] text-[var(--sf-success)] border border-[var(--sf-success)]/40";
-      case "doing":
-        return "bg-[var(--sf-pill-bg)] text-[var(--sf-tab-active)] border border-[var(--sf-border)]";
-      default:
-        return "text-[var(--sf-muted)]";
-    }
-  };
+  const active = steps.find((s) => s.order === selectedOrder) ?? steps[0];
 
   return (
-    <div className="sf-animate max-w-5xl space-y-5">
-      <div>
-        <h2 className="sf-page-title">Learning Roadmap</h2>
-        {roadmap.est_hours > 0 && (
-          <p className="sf-muted mt-1">
-            <strong>Total Estimated Time:</strong> ~{roadmap.est_hours} hours to job readiness
+    <div className="sf-animate space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="sf-eyebrow">Workspace / Roadmap</p>
+          <h2 className="sf-page-title">Learning Roadmap</h2>
+          <p className="sf-muted">
+            {roadmap.est_hours > 0
+              ? `~${roadmap.est_hours} hours to job readiness`
+              : "Your personalized sequence of skill checkpoints."}
           </p>
-        )}
-      </div>
+        </div>
+        <Pill>
+          <span className="sf-status-dot text-[var(--sf-accent)]" />
+          {steps.length} checkpoints
+        </Pill>
+      </header>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {/* readouts */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Metric label="Steps" value={String(steps.length)} />
         <Metric label="Completed" value={`${doneSteps}/${steps.length}`} />
-        <div className="col-span-2 flex flex-col justify-center sm:col-span-1">
-          <p className="sf-muted mb-1 text-xs font-semibold">Progress</p>
+        <Metric label="In Progress" value={String(steps.filter((s) => s.status === "doing").length)} />
+        <div className="flex flex-col justify-center">
+          <p className="sf-eyebrow mb-2">Progress</p>
           <ProgressBar value={(doneSteps / steps.length) * 100} />
         </div>
       </div>
 
-      <div className="space-y-4">
-        {steps.map((step) => {
-          const isRevision = step.status === "revision";
-          return (
-            <Card key={step.order} className="p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <h3 className="sf-subsection-title">
-                  Step {step.order}: {step.skill}{" "}
-                  <span className="text-sm font-normal text-[var(--sf-muted)]">
-                    (Target: Level {step.target_level}/5)
-                  </span>
-                </h3>
-                <span
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold ${badgeStyle(step.status)}`}
-                >
-                  {STATUS_BADGES[step.status] ?? step.status.toUpperCase()}
-                </span>
+      {/* checkpoint timeline */}
+      <Card className="relative overflow-hidden p-4">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 20% 0%, rgba(111,155,234,0.10), transparent 45%)",
+          }}
+        />
+        <div className="relative">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="sf-eyebrow">Sprint sequence</p>
+              <h3 className="sf-section-title">Checkpoint Timeline</h3>
+            </div>
+            <span className="sf-muted text-xs">Select a checkpoint to open its to-do list.</span>
+          </div>
+
+          <div className="sf-scroll overflow-x-auto pb-2">
+            <div className="relative flex min-w-max gap-2 py-2">
+              <div className="absolute left-8 right-8 top-[30px] h-px bg-[var(--sf-border)]" />
+              {steps.map((step) => {
+                const isActive = step.order === active.order;
+                const color = STATUS_COLOR[step.status];
+                return (
+                  <button
+                    key={step.order}
+                    onClick={() => setSelectedOrder(step.order)}
+                    className={`relative z-10 flex w-36 shrink-0 flex-col items-center gap-2 rounded-lg border p-3 text-center transition ${
+                      isActive
+                        ? "border-[var(--sf-accent)] bg-[var(--sf-surface-strong)]"
+                        : "border-[var(--sf-border-soft)] hover:border-[var(--sf-border)]"
+                    }`}
+                    aria-label={`Checkpoint ${step.order}: ${step.skill}, ${STATUS_BADGES[step.status]}`}
+                  >
+                    <span
+                      className="grid h-9 w-9 place-items-center rounded-full border-2 font-mono text-xs font-semibold"
+                      style={{ color, borderColor: color, background: "var(--sf-surface)" }}
+                    >
+                      {String(step.order).padStart(2, "0")}
+                    </span>
+                    <span
+                      className="sf-mono text-[9px] font-semibold uppercase tracking-wider"
+                      style={{ color }}
+                    >
+                      {STATUS_BADGES[step.status] ?? step.status}
+                    </span>
+                    <span className="w-full truncate text-xs font-semibold">{step.skill}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+        {/* selected checkpoint */}
+        <Card className="min-w-0 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="sf-eyebrow">Checkpoint {String(active.order).padStart(2, "0")}</p>
+              <h3 className="sf-page-title">{active.skill}</h3>
+              <p className="sf-muted text-xs">Target level {active.target_level}/5</p>
+            </div>
+            <span
+              className="rounded px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider"
+              style={{
+                background: STATUS_BACKGROUND[active.status],
+                color: STATUS_COLOR[active.status],
+              }}
+            >
+              {STATUS_BADGES[active.status] ?? active.status}
+            </span>
+          </div>
+
+          {active.status === "revision" && (
+            <div className="mt-3">
+              <Alert kind="error">
+                <strong>Revision Required:</strong> Assessment results flagged this skill for
+                review. Revisit the fundamentals and finish the to-do list before retaking.
+              </Alert>
+            </div>
+          )}
+
+          {active.mini_project && (
+            <div className="mt-4 border-l-2 border-[var(--sf-accent)] pl-3">
+              <p className="sf-eyebrow">Mini-project</p>
+              <p className="mt-1 text-sm">{active.mini_project}</p>
+            </div>
+          )}
+
+          <div className="mt-4">
+            <p className="sf-eyebrow mb-2">To-do list</p>
+            {active.practice_tasks.length > 0 ? (
+              <div className="space-y-1.5">
+                {active.practice_tasks.map((task, idx) => {
+                  const key = `${active.order}_${idx}`;
+                  return (
+                    <label
+                      key={key}
+                      className="flex cursor-pointer items-start gap-2.5 rounded-md border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] px-3 py-2 text-sm transition hover:border-[var(--sf-border)]"
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        style={{ accentColor: "var(--sf-accent)" }}
+                        checked={checks[key] ?? false}
+                        onChange={(e) =>
+                          setChecks((prev) => ({ ...prev, [key]: e.target.checked }))
+                        }
+                      />
+                      <span className={checks[key] ? "text-[var(--sf-muted)] line-through" : ""}>
+                        {task}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
+            ) : (
+              <p className="sf-muted text-sm">No practice tasks for this checkpoint.</p>
+            )}
+          </div>
 
-              {isRevision && (
-                <div className="mt-3">
-                  <Alert kind="error">
-                    <strong>Revision Required:</strong> Assessment results flagged this skill
-                    for review. Review foundational concepts and complete the practice tasks
-                    before retaking.
-                  </Alert>
-                </div>
-              )}
+          {active.resources.length > 0 && (
+            <div className="mt-4">
+              <p className="sf-eyebrow mb-2">Resource kit</p>
+              <div className="flex flex-wrap gap-1.5">
+                {active.resources.map((res) => (
+                  <a
+                    key={res.url}
+                    href={res.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded border border-[var(--sf-border-soft)] bg-[var(--sf-pill-bg)] px-2 py-1 text-xs text-[var(--sf-accent)] hover:border-[var(--sf-accent)]"
+                  >
+                    {res.title}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
 
-              {step.mini_project && (
-                <p className="mt-3 text-sm">
-                  <strong>Mini-Project:</strong> {step.mini_project}
-                </p>
-              )}
+        {/* sprint activity */}
+        <div className="space-y-4">
+          <Card className="p-4">
+            <p className="sf-eyebrow">Sprint status</p>
+            <h3 className="sf-section-title mb-3">Progress</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <Metric label="Done" value={String(doneSteps)} />
+              <Metric label="Remaining" value={String(steps.length - doneSteps)} />
+            </div>
+            <div className="mt-3">
+              <ProgressBar value={(doneSteps / steps.length) * 100} />
+            </div>
+          </Card>
 
-              {step.practice_tasks.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-semibold">Practice Tasks:</p>
-                  <div className="mt-1.5 space-y-1.5">
-                    {step.practice_tasks.map((task, idx) => {
-                      const key = `${step.order}_${idx}`;
-                      return (
-                        <label
-                          key={key}
-                          className="flex cursor-pointer items-start gap-2 text-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            className="mt-0.5"
-                            checked={checks[key] ?? false}
-                            onChange={(e) =>
-                              setChecks((prev) => ({ ...prev, [key]: e.target.checked }))
-                            }
-                          />
-                          <span
-                            className={
-                              checks[key] ? "text-[var(--sf-muted)] line-through" : ""
-                            }
-                          >
-                            {task}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {step.resources.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-sm font-semibold">Learning Resources:</p>
-                  <ul className="mt-1 space-y-1 text-sm">
-                    {step.resources.map((res) => (
-                      <li key={res.url}>
-                        •{" "}
-                        <a
-                          href={res.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[var(--sf-accent)] underline hover:text-[var(--sf-accent-strong)]"
-                        >
-                          {res.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </Card>
-          );
-        })}
+          <Card className="p-4">
+            <p className="sf-eyebrow">Checkpoint queue</p>
+            <h3 className="sf-section-title mb-3">All Steps</h3>
+            <div className="max-h-72 space-y-1 overflow-y-auto pr-1 sf-scroll">
+              {steps.map((step) => {
+                const isActive = step.order === active.order;
+                return (
+                  <button
+                    key={step.order}
+                    onClick={() => setSelectedOrder(step.order)}
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition ${
+                      isActive
+                        ? "bg-[var(--sf-surface-strong)] text-[var(--sf-heading)]"
+                        : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
+                    }`}
+                  >
+                    <span
+                      className="sf-status-dot shrink-0"
+                      style={{ color: STATUS_COLOR[step.status] }}
+                    />
+                    <span className="sf-mono w-6 shrink-0 text-[10px]">
+                      {String(step.order).padStart(2, "0")}
+                    </span>
+                    <span className="truncate">{step.skill}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );

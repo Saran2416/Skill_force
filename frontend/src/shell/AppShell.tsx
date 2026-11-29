@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { AppState, MutationResponse, StateResponse, Theme } from "../types";
-import { Alert, Card, Metric, Pill, ThemeToggle } from "../components/ui";
+import type { AppState, MutationResponse, StateResponse } from "../types";
+import { Alert, Card, Metric, Pill } from "../components/ui";
 import DashboardTab from "../tabs/DashboardTab";
 import ProfileTab from "../tabs/ProfileTab";
 import RequirementsTab from "../tabs/RequirementsTab";
@@ -27,13 +27,9 @@ function isProfileComplete(state: AppState): boolean {
 
 export default function AppShell({
   data,
-  theme,
-  onThemeChange,
   onLogout,
 }: {
   data: StateResponse;
-  theme: Theme;
-  onThemeChange: (t: Theme) => void;
   onLogout: () => Promise<void>;
 }) {
   const [view, setView] = useState<StateResponse>(data);
@@ -70,7 +66,7 @@ export default function AppShell({
   const onProfileSaved = (resp: MutationResponse, goToDashboard = false) => {
     applyMutation(resp);
     if (!resp.error) {
-      setNotice("Profile saved successfully. Your personalized roadmap is ready.");
+      setNotice("Profile saved. Your personalized roadmap is ready.");
       if (goToDashboard && isProfileComplete(resp.state)) setTab("Dashboard");
     }
   };
@@ -78,35 +74,67 @@ export default function AppShell({
   const profile = state.profile;
   const targetRole = profile.target_role || "Not set";
   const targetCompany = profile.target_company || "Any company";
-  const modeLabel = view.fixture_mode ? "Sample fixture" : "Authenticated account";
+  const modeLabel = view.fixture_mode ? "Sample fixture" : "Authenticated";
 
   const logEntries = useMemo(() => [...state.log].slice(-30).reverse(), [state.log]);
 
   return (
     <div className="flex min-h-screen">
-      {/* ------------------------------------------------ sidebar */}
-      <aside className="sf-scroll sticky top-0 h-screen w-72 shrink-0 overflow-y-auto overscroll-contain border-r border-[var(--sf-border)] bg-[var(--sf-bg-2)] px-4 py-5">
+      {/* ------------------------------------------------ control rail */}
+      <aside className="sf-scroll sticky top-0 flex h-screen w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-3 py-4 lg:w-64">
         <div className="shrink-0">
-          <h1 className="sf-brand">SkillForce</h1>
-          <p className="sf-muted mb-4">Agentic Career Acceleration &amp; Upskilling Platform</p>
-
-          <div className="mt-1">
-            <ThemeToggle theme={theme} onChange={onThemeChange} />
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded border border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] font-mono text-[10px] font-bold tracking-wide text-[var(--sf-accent)]">
+              SF
+            </span>
+            <div className="min-w-0">
+              <h1 className="sf-brand">SkillForce</h1>
+              <p className="sf-eyebrow">Career control</p>
+            </div>
           </div>
 
           <div className="mt-4">
             <Pill>{modeLabel}</Pill>
           </div>
 
-          <Card className="mt-4 p-4">
-            <div className="text-sm">
-              <div className="font-semibold">Learner</div>
-              <div className="mb-2 text-[var(--sf-text)]">{profile.name || view.username}</div>
-              <div className="font-semibold">Account</div>
-              <div className="mb-2 break-all">{view.username}</div>
-              <div className="font-semibold">Target</div>
-              <div className="break-words">
-                {targetRole} · {targetCompany}
+          {profileReady && (
+            <div className="mt-5">
+              <p className="sf-eyebrow mb-2">Navigation</p>
+              <nav className="space-y-0.5">
+                {TABS.map((item, index) => (
+                  <button
+                    key={item}
+                    onClick={() => {
+                      setTab(item);
+                      clearFlash();
+                    }}
+                    className={`sf-nav-item ${tab === item ? "is-active" : ""}`}
+                  >
+                    <span className="sf-nav-index">{String(index + 1).padStart(2, "0")}</span>
+                    {item}
+                  </button>
+                ))}
+              </nav>
+            </div>
+          )}
+
+          <hr className="my-4 border-[var(--sf-border-soft)]" />
+
+          <p className="sf-eyebrow mb-2">Operator</p>
+          <Card className="p-3">
+            <div className="space-y-2 text-xs">
+              <div>
+                <p className="sf-eyebrow">Name</p>
+                <p className="truncate font-medium">{profile.name || view.username}</p>
+              </div>
+              <div>
+                <p className="sf-eyebrow">Account</p>
+                <p className="sf-mono break-all text-[11px]">{view.username}</p>
+              </div>
+              <div>
+                <p className="sf-eyebrow">Target</p>
+                <p className="break-words font-medium">{targetRole}</p>
+                <p className="sf-muted text-[11px]">{targetCompany}</p>
               </div>
             </div>
             {state.gap && (
@@ -120,46 +148,59 @@ export default function AppShell({
           </Card>
 
           {!view.fixture_mode && (
-            <button className="sf-btn mt-4 w-full" onClick={() => void onLogout()}>
+            <button className="sf-btn mt-3 w-full" onClick={() => void onLogout()}>
               Log out
             </button>
           )}
 
-          <hr className="my-4 border-[var(--sf-border)]" />
+          <hr className="my-4 border-[var(--sf-border-soft)]" />
 
-          <h2 className="sf-subsection-title">Agent Activity Log</h2>
-          <p className="sf-muted mb-2">Real-time audit log of agent operations (newest first).</p>
+          <p className="sf-eyebrow">Event stream</p>
+          <p className="sf-muted mt-1 text-[11px]">Latest agent activity.</p>
         </div>
 
-        <div className="sf-scroll mt-2 min-h-[14rem] space-y-2 pr-1">
+        <div className="sf-scroll mt-2 min-h-[12rem] flex-1 space-y-1.5 pr-1">
           {logEntries.length === 0 && (
-            <p className="sf-muted">No agent activity logged yet.</p>
+            <p className="sf-muted text-xs">No agent activity logged yet.</p>
           )}
           {logEntries.map((entry, idx) => (
-            <Card key={`${entry.timestamp}-${idx}`} className="p-3 text-sm">
+            <Card key={`${entry.timestamp}-${idx}`} className="p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <code className="font-bold text-[var(--sf-accent)]">{entry.agent}</code>
-                <span className="text-xs text-[var(--sf-muted)]">
+                <code className="sf-mono text-[10px] font-semibold text-[var(--sf-accent)]">
+                  {entry.agent}
+                </code>
+                <span className="sf-mono text-[9px] text-[var(--sf-muted)]">
                   {entry.timestamp ? entry.timestamp.slice(0, 19).replace("T", " ") : ""}
                 </span>
               </div>
-              <div className="mt-1 italic text-[var(--sf-muted)]">{entry.action}</div>
-              <div className="mt-0.5 break-words">{entry.reason}</div>
+              <p className="mt-1 text-xs font-medium">{entry.action}</p>
+              <p className="sf-muted mt-0.5 break-words text-[11px] leading-snug">{entry.reason}</p>
             </Card>
           ))}
           {state.log.length > 30 && (
-            <p className="sf-muted">Showing latest 30 of {state.log.length} log entries.</p>
+            <p className="sf-muted text-[11px]">
+              Showing latest 30 of {state.log.length} entries.
+            </p>
           )}
         </div>
       </aside>
 
-      {/* ------------------------------------------------ main */}
-      <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">
-        <div className="mx-auto w-full max-w-[1440px]">
-          <h1 className="mb-1">SkillForce: Career Accelerator</h1>
-          <p className="sf-muted mb-7">
-            Analyze your profile, close skill gaps, and adapt your roadmap with confidence.
-          </p>
+      {/* ------------------------------------------------ workspace */}
+      <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1500px]">
+          <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--sf-border-soft)] pb-4">
+            <div>
+              <p className="sf-eyebrow">Workspace / SkillForce</p>
+              <h1>Career Accelerator</h1>
+              <p className="sf-muted">See where you stand and what to learn next.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Pill>
+                <span className="sf-status-dot text-[var(--sf-success)]" /> Live
+              </Pill>
+              <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
+            </div>
+          </header>
 
           {notice && (
             <div className="mb-4">
@@ -175,11 +216,10 @@ export default function AppShell({
           {!profileReady ? (
             <>
               <Alert kind="info">
-                Complete your profile first to unlock your personalized dashboard, requirements,
-                gap analysis, and roadmap. Add your name and target role (skills are optional), then
-                click <strong>Save Profile</strong>.
+                Add your name and target role to unlock your dashboard, requirements, gap analysis,
+                and roadmap. Skills are optional.
               </Alert>
-              <div className="mt-6">
+              <div className="mt-5">
                 <ProfileTab
                   state={state}
                   userId={view.username}
@@ -189,63 +229,42 @@ export default function AppShell({
               </div>
             </>
           ) : (
-            <>
-              <nav className="flex flex-wrap gap-2 border-b border-[var(--sf-border)] pb-2">
-                {TABS.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => {
-                      setTab(t);
-                      clearFlash();
-                    }}
-                    className={`rounded-t-lg px-4 py-2.5 text-sm font-semibold transition ${
-                      tab === t
-                        ? "border-b-2 border-[var(--sf-tab-active)] text-[var(--sf-tab-active)]"
-                        : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </nav>
-
-              <div className="mt-6">
-                {tab === "Dashboard" && <DashboardTab state={state} />}
-                {tab === "Profile" && (
-                  <ProfileTab
-                    state={state}
-                    userId={view.username}
-                    onDone={(resp) => onProfileSaved(resp)}
-                    clearFlash={clearFlash}
-                  />
-                )}
-                {tab === "Requirements" && <RequirementsTab state={state} />}
-                {tab === "Gap" && <GapTab state={state} />}
-                {tab === "Roadmap" && <RoadmapTab state={state} />}
-                {tab === "Assessment" && (
-                  <AssessmentTab
-                    state={state}
-                    explanation={view.latest_explanation}
-                    onDone={(resp) => {
-                      applyMutation(resp);
-                      setNotice(null);
-                    }}
-                    clearFlash={clearFlash}
-                  />
-                )}
-                {tab === "Mentor" && (
-                  <MentorTab
-                    state={state}
-                    explanation={view.latest_explanation}
-                    onDone={(resp) => {
-                      applyMutation(resp);
-                      setNotice(null);
-                    }}
-                    clearFlash={clearFlash}
-                  />
-                )}
-              </div>
-            </>
+            <div className="mt-1">
+              {tab === "Dashboard" && <DashboardTab state={state} />}
+              {tab === "Profile" && (
+                <ProfileTab
+                  state={state}
+                  userId={view.username}
+                  onDone={(resp) => onProfileSaved(resp)}
+                  clearFlash={clearFlash}
+                />
+              )}
+              {tab === "Requirements" && <RequirementsTab state={state} />}
+              {tab === "Gap" && <GapTab state={state} />}
+              {tab === "Roadmap" && <RoadmapTab state={state} />}
+              {tab === "Assessment" && (
+                <AssessmentTab
+                  state={state}
+                  explanation={view.latest_explanation}
+                  onDone={(resp) => {
+                    applyMutation(resp);
+                    setNotice(null);
+                  }}
+                  clearFlash={clearFlash}
+                />
+              )}
+              {tab === "Mentor" && (
+                <MentorTab
+                  state={state}
+                  explanation={view.latest_explanation}
+                  onDone={(resp) => {
+                    applyMutation(resp);
+                    setNotice(null);
+                  }}
+                  clearFlash={clearFlash}
+                />
+              )}
+            </div>
           )}
         </div>
       </main>

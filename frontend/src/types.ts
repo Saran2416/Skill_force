@@ -135,8 +135,6 @@ export interface RadarData {
    API response envelopes (server/app.py)
    --------------------------------------------------------------------------- */
 
-export type Theme = "Dark" | "Light";
-
 export interface SessionResponse {
   username: string | null;
   fixture_mode: boolean;

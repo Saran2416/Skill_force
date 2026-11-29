@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { Theme } from "../types";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`sf-card ${className}`}>{children}</div>;
@@ -7,32 +6,6 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function Pill({ children }: { children: ReactNode }) {
   return <span className="sf-pill">{children}</span>;
-}
-
-/** Compact accessible light/dark switch. */
-export function ThemeToggle({
-  theme,
-  onChange,
-}: {
-  theme: Theme;
-  onChange: (theme: Theme) => void;
-}) {
-  const isDark = theme === "Dark";
-  return (
-    <button
-      type="button"
-      className="sf-theme-switch"
-      role="switch"
-      aria-checked={isDark}
-      aria-label={`Switch to ${isDark ? "light" : "dark"} theme`}
-      onClick={() => onChange(isDark ? "Light" : "Dark")}
-    >
-      <span className="sf-theme-switch-track" aria-hidden="true">
-        <span className="sf-theme-switch-knob" />
-      </span>
-      <span className="sf-theme-switch-label">{theme}</span>
-    </button>
-  );
 }
 
 export function Metric({ label, value }: { label: string; value: string }) {

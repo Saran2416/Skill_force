@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { AppState, DashboardResponse, RequiredSkillRow } from "../types";
 import { Alert, Card, ConfidenceBadge, Metric, Spinner } from "../components/ui";
 import { ProgressBar } from "../components/inputs";
+import SkillGraph from "../components/SkillGraph";
 
 const STATUS_STYLES: Record<RequiredSkillRow["status"], string> = {
   met: "bg-[var(--sf-success-bg)] text-[var(--sf-success)]",
@@ -56,88 +57,135 @@ export default function DashboardTab({ state }: { state: AppState }) {
   if (!model) return <Spinner label="Loading dashboard…" />;
 
   const prog = model.progress;
+  const criticalCount = model.required_skills.filter((s) => s.status === "missing").length;
 
   return (
-    <div className="sf-animate space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="sf-animate space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="sf-page-title">Dashboard Overview</h2>
-          <p className="sf-muted">A snapshot of your target, readiness, and next actions.</p>
+          <p className="sf-eyebrow">Workspace / Dashboard</p>
+          <h2 className="sf-page-title">Career Control</h2>
+          <p className="sf-muted">Signals, dependencies, and next actions for your target role.</p>
         </div>
         <ConfidenceBadge confidence={requirements.confidence} />
-      </div>
+      </header>
 
-      <Card className="p-5">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Metric label="Target Role" value={targetRole} />
-          <Metric label="Target Company" value={company} />
-          <Metric label="Match" value={match} />
-          <div className="space-y-1">
-            <Metric label="Roadmap Progress" value={`${Number(prog.percent).toLocaleString()}%`} />
-            {prog.total > 0 && (
-              <p className="sf-muted text-xs">
-                {prog.done}/{prog.total} steps completed
-              </p>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="p-5">
-          <h3 className="sf-section-title">Languages You Know</h3>
-          {model.known_languages.length > 0 ? (
-            <div className="mt-3 space-y-3">
-              <div className="flex flex-wrap gap-2">
-                {model.known_languages.map((s) => (
-                  <span
-                    key={s.name}
-                    className="rounded-lg bg-[var(--sf-pill-bg)] px-2.5 py-1 text-sm text-[var(--sf-pill-text)]"
-                  >
-                    {s.name}
-                  </span>
-                ))}
-              </div>
-              {model.known_languages.map((s) => (
-                <div key={s.name}>
-                  <p className="sf-muted text-xs">
-                    {s.name} — level {s.level}/5
-                  </p>
-                  <ProgressBar value={(s.level / 5) * 100} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="sf-muted mt-3 text-sm">
-              No programming languages yet. Add skills in the Profile tab.
+      {/* readouts */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Target Role" value={targetRole} />
+        <Metric label="Target Company" value={company} />
+        <Metric label="Role Match" value={match} />
+        <div className="space-y-1">
+          <Metric label="Roadmap Progress" value={`${Number(prog.percent).toLocaleString()}%`} />
+          {prog.total > 0 && (
+            <p className="sf-mono text-[10px] text-[var(--sf-muted)]">
+              {prog.done}/{prog.total} steps
             </p>
           )}
+        </div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+        {/* dependency map */}
+        <Card className="min-w-0 p-4">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="sf-eyebrow">Dependency map</p>
+              <h3 className="sf-section-title">Skill Network</h3>
+            </div>
+            <div className="flex items-center gap-2">
+              {criticalCount > 0 && (
+                <span className="sf-pill" style={{ color: "var(--sf-danger)" }}>
+                  <span className="sf-status-dot" /> {criticalCount} critical
+                </span>
+              )}
+              <span className="sf-pill">{model.required_skills.length} nodes</span>
+            </div>
+          </div>
+          <SkillGraph role={targetRole} skills={model.required_skills} />
         </Card>
 
-        <Card className="p-5">
-          <h3 className="sf-section-title">Required Skills</h3>
+        {/* signals and next action */}
+        <div className="space-y-4">
+          <Card className="p-4">
+            <p className="sf-eyebrow">Positive signals</p>
+            <h3 className="sf-section-title">Strengths</h3>
+            {model.advantages.length > 0 ? (
+              <ul className="mt-3 space-y-2">
+                {model.advantages.map((item, i) => (
+                  <li key={i} className="flex gap-2 text-sm text-[var(--sf-text)]">
+                    <span className="sf-status-dot mt-2 shrink-0 text-[var(--sf-success)]" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="sf-muted mt-2 text-sm">No strengths recorded yet.</p>
+            )}
+          </Card>
+
+          <Card className="p-4">
+            <p className="sf-eyebrow">Attention required</p>
+            <h3 className="sf-section-title">Risks &amp; Gaps</h3>
+            {model.disadvantages.length > 0 ? (
+              <ul className="mt-3 space-y-2">
+                {model.disadvantages.map((item, i) => (
+                  <li key={i} className="flex gap-2 text-sm text-[var(--sf-text)]">
+                    <span className="sf-status-dot mt-2 shrink-0 text-[var(--sf-danger)]" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="sf-muted mt-2 text-sm">No gaps flagged for this role.</p>
+            )}
+          </Card>
+
+          <Card className="p-4">
+            <p className="sf-eyebrow">Next action</p>
+            <h3 className="sf-section-title">Recommended Focus</h3>
+            {prog.next_step ? (
+              <p className="mt-2 text-sm">
+                Focus on <strong>{prog.next_step}</strong> to move your roadmap forward.
+              </p>
+            ) : prog.total === 0 ? (
+              <p className="sf-muted mt-2 text-sm">Save your profile to generate a plan.</p>
+            ) : (
+              <p className="mt-2 text-sm font-medium text-[var(--sf-success)]">
+                Roadmap complete. Keep validating skills with assessments.
+              </p>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {/* requirement and language detail */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+        <Card className="min-w-0 p-4">
+          <p className="sf-eyebrow">Requirement matrix</p>
+          <h3 className="sf-section-title mb-3">Required Skills</h3>
           {model.required_skills.length > 0 ? (
-            <div className="mt-3 overflow-x-auto">
+            <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-[var(--sf-border)] text-left">
                     <th className="py-1.5 pr-2">Skill</th>
-                    <th className="py-1.5 px-2 text-center">Required</th>
-                    <th className="py-1.5 px-2 text-center">Current</th>
-                    <th className="py-1.5 px-2">Priority</th>
-                    <th className="py-1.5 pl-2">Status</th>
+                    <th className="px-2 text-center">Required</th>
+                    <th className="px-2 text-center">Current</th>
+                    <th className="px-2">Priority</th>
+                    <th className="pl-2">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {model.required_skills.map((row) => (
-                    <tr key={row.skill} className="border-b border-[var(--sf-border)]/50">
+                    <tr key={row.skill} className="border-b border-[var(--sf-border-soft)]">
                       <td className="py-1.5 pr-2 font-medium">{row.skill}</td>
-                      <td className="py-1.5 px-2 text-center">{row.required}</td>
-                      <td className="py-1.5 px-2 text-center">{row.current}</td>
-                      <td className="py-1.5 px-2">{row.priority}</td>
-                      <td className="py-1.5 pl-2">
+                      <td className="sf-mono px-2 text-center">{row.required}</td>
+                      <td className="sf-mono px-2 text-center">{row.current}</td>
+                      <td className="capitalize">{row.priority}</td>
+                      <td className="pl-2">
                         <span
-                          className={`rounded-md px-2 py-0.5 text-xs font-semibold uppercase ${STATUS_STYLES[row.status]}`}
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${STATUS_STYLES[row.status]}`}
                         >
                           {row.status}
                         </span>
@@ -148,100 +196,82 @@ export default function DashboardTab({ state }: { state: AppState }) {
               </table>
             </div>
           ) : (
-            <p className="sf-muted mt-3 text-sm">No requirements available yet.</p>
+            <p className="sf-muted text-sm">No requirements available yet.</p>
           )}
         </Card>
-      </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="border-t-2 border-t-[var(--sf-success)] p-5">
-          <h3 className="sf-section-title">Strengths &amp; Advantages</h3>
-          {model.advantages.length > 0 ? (
-            <ul className="mt-3 space-y-1 text-sm text-[var(--sf-success)]">
-              {model.advantages.map((item, i) => (
-                <li key={i}>• {item}</li>
+        <Card className="p-4">
+          <p className="sf-eyebrow">Known languages</p>
+          <h3 className="sf-section-title mb-3">Your Stack</h3>
+          {model.known_languages.length > 0 ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {model.known_languages.map((s) => (
+                  <span
+                    key={s.name}
+                    className="rounded border border-[var(--sf-border-soft)] bg-[var(--sf-pill-bg)] px-2 py-0.5 text-xs text-[var(--sf-pill-text)]"
+                  >
+                    {s.name}
+                  </span>
+                ))}
+              </div>
+              {model.known_languages.map((s) => (
+                <div key={s.name}>
+                  <p className="sf-mono mb-1 text-[10px] text-[var(--sf-muted)]">
+                    {s.name} — {s.level}/5
+                  </p>
+                  <ProgressBar value={(s.level / 5) * 100} />
+                </div>
               ))}
-            </ul>
-          ) : (
-            <p className="sf-muted mt-3 text-sm">Save your profile to see personalized strengths.</p>
-          )}
-        </Card>
-        <Card className="border-t-2 border-t-[var(--sf-danger)] p-5">
-          <h3 className="sf-section-title">Gaps &amp; Risks</h3>
-          {model.disadvantages.length > 0 ? (
-            <ul className="mt-3 space-y-1 text-sm text-[var(--sf-danger)]">
-              {model.disadvantages.map((item, i) => (
-                <li key={i}>• {item}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="sf-muted mt-3 text-sm">Save your profile to see personalized gaps.</p>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
-        <Card className="p-5">
-          <p className="font-semibold">Recommended Next Step</p>
-          {prog.next_step ? (
-            <p className="mt-2 text-sm">
-              Focus on <strong>{prog.next_step}</strong> to move your roadmap forward.
-            </p>
-          ) : prog.total === 0 ? (
-            <p className="sf-muted mt-2 text-sm">
-              No roadmap steps yet. Save your profile to generate a plan.
-            </p>
-          ) : (
-            <p className="mt-2 text-sm font-medium text-[var(--sf-success)]">
-              Roadmap complete. Keep validating skills with assessments.
-            </p>
-          )}
-        </Card>
-
-        <Card className="p-5">
-          <p className="font-semibold">Assessment Scores</p>
-          {state.scores.length > 0 ? (
-            <div className="mt-3 h-[240px] w-full">
-              <ResponsiveContainer>
-                <BarChart data={state.scores} margin={{ left: -20, right: 10, top: 10, bottom: 0 }}>
-                  <XAxis
-                    dataKey="skill"
-                    tick={{ fill: "var(--sf-muted)", fontSize: 12 }}
-                    angle={-20}
-                    textAnchor="end"
-                    height={50}
-                    stroke="var(--sf-border)"
-                  />
-                  <YAxis
-                    domain={[0, 110]}
-                    tick={{ fill: "var(--sf-muted)", fontSize: 12 }}
-                    stroke="var(--sf-border)"
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      background: "var(--sf-darkblue)",
-                      border: "1px solid var(--sf-accent)",
-                      borderRadius: 8,
-                      color: "var(--sf-white)",
-                    }}
-                    formatter={(value) => [`${value}%`, "Score"]}
-                  />
-                  <Bar
-                    dataKey="score_percent"
-                    radius={[4, 4, 0, 0]}
-                    fill="var(--sf-accent)"
-                    stroke="var(--sf-accent-strong)"
-                  />
-                </BarChart>
-              </ResponsiveContainer>
             </div>
           ) : (
-            <p className="sf-muted mt-2 text-sm">
-              No assessment scores yet. Complete a quiz or simulation to track progress.
-            </p>
+            <p className="sf-muted text-sm">Add skills in the Profile tab.</p>
           )}
         </Card>
       </div>
+
+      {/* assessment telemetry */}
+      <Card className="p-4">
+        <p className="sf-eyebrow">Telemetry</p>
+        <h3 className="sf-section-title mb-2">Assessment Scores</h3>
+        {state.scores.length > 0 ? (
+          <div className="h-56 w-full">
+            <ResponsiveContainer>
+              <BarChart data={state.scores} margin={{ left: -20, right: 10, top: 10, bottom: 0 }}>
+                <XAxis
+                  dataKey="skill"
+                  tick={{ fill: "var(--sf-muted)", fontSize: 11 }}
+                  angle={-20}
+                  textAnchor="end"
+                  height={48}
+                  stroke="var(--sf-border)"
+                />
+                <YAxis
+                  domain={[0, 110]}
+                  tick={{ fill: "var(--sf-muted)", fontSize: 11 }}
+                  stroke="var(--sf-border)"
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "var(--sf-surface-strong)",
+                    border: "1px solid var(--sf-border)",
+                    borderRadius: 8,
+                    color: "var(--sf-text)",
+                    fontFamily: "ui-monospace, monospace",
+                    fontSize: 11,
+                  }}
+                  formatter={(value) => [`${value}%`, "Score"]}
+                />
+                <Bar dataKey="score_percent" radius={[3, 3, 0, 0]} fill="var(--sf-accent)" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <p className="sf-muted text-sm">
+            No assessment scores yet. Complete a quiz or simulation to track progress.
+          </p>
+        )}
+      </Card>
     </div>
   );
 }

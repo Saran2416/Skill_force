@@ -1,29 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import type { SessionResponse, StateResponse, Theme } from "./types";
+import type { SessionResponse, StateResponse } from "./types";
 import AuthPage from "./pages/AuthPage";
 import AppShell from "./shell/AppShell";
 import { Spinner } from "./components/ui";
 
-function applyTheme(theme: Theme) {
-  document.documentElement.classList.remove("theme-dark", "theme-light");
-  document.documentElement.classList.add(theme === "Dark" ? "theme-dark" : "theme-light");
-}
-
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem("sf_theme");
-    return stored === "Light" || stored === "Dark" ? stored : "Dark";
-  });
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [data, setData] = useState<StateResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
-
-  useEffect(() => {
-    applyTheme(theme);
-    localStorage.setItem("sf_theme", theme);
-  }, [theme]);
 
   const refresh = useCallback(async () => {
     try {
@@ -102,15 +88,8 @@ export default function App() {
   }
 
   if (!session?.username || !data) {
-    return <AuthPage onAuthed={onAuthed} theme={theme} onThemeChange={setTheme} />;
+    return <AuthPage onAuthed={onAuthed} />;
   }
 
-  return (
-    <AppShell
-      data={data}
-      theme={theme}
-      onThemeChange={setTheme}
-      onLogout={logout}
-    />
-  );
+  return <AppShell data={data} onLogout={logout} />;
 }
