@@ -159,15 +159,6 @@ pre,
   border: 1px solid var(--sf-border-soft);
 }
 
-.sf-status-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 10px currentColor;
-}
-
 .sf-muted {
   color: var(--sf-muted);
   font-size: 0.88rem;
@@ -348,7 +339,6 @@ pre,
 .sf-graph-edge.is-missing {
   stroke-dasharray: 5 5;
   opacity: 0.72;
-  animation: sf-flow 8s linear infinite;
 }
 
 .sf-graph-node {
@@ -387,26 +377,6 @@ pre,
   letter-spacing: 0.02em;
 }
 
-@keyframes sf-flow {
-  to {
-    stroke-dashoffset: -100;
-  }
-}
-
-@keyframes sf-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
-.sf-graph-pulse {
-  animation: sf-pulse 2.8s ease-in-out infinite;
-}
-
 /* ---------------------------------------------------------------------------
    Animations and scrollbars
    --------------------------------------------------------------------------- */
@@ -441,9 +411,12 @@ pre,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sf-graph-edge.is-missing,
-  .sf-graph-pulse,
-  .sf-animate {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

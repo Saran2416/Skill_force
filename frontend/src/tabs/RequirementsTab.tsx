@@ -9,7 +9,7 @@ const PRIORITY: Record<Priority, { label: string; color: string; background: str
 
 function LevelMeter({ level, color }: { level: number; color: string }) {
   return (
-    <div className="flex gap-1" aria-label={`Level ${level} of 5`}>
+    <div role="img" aria-label={`Level ${level} of 5`} className="flex gap-1">
       {[0, 1, 2, 3, 4].map((i) => (
         <span
           key={i}
@@ -52,10 +52,10 @@ export default function RequirementsTab({ state }: { state: AppState }) {
     <div className="sf-animate space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="sf-eyebrow">Workspace / Requirements</p>
+          <p className="sf-eyebrow">Requirements</p>
           <h2 className="sf-page-title">Role Requirements</h2>
           <p className="sf-muted">
-            {req.role} · {req.company || "Any Company"}
+            {req.role} - {req.company || "Any Company"}
           </p>
         </div>
         <ConfidenceBadge confidence={req.confidence} />
@@ -80,10 +80,10 @@ export default function RequirementsTab({ state }: { state: AppState }) {
         <Card className="min-w-0 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="sf-eyebrow">Dependency map</p>
+              <p className="sf-eyebrow">Requirements</p>
               <h3 className="sf-section-title">Skill Requirements</h3>
             </div>
-            <Pill>{req.requirements.length} nodes</Pill>
+            <Pill>{req.requirements.length} skills</Pill>
           </div>
           {req.requirements.length > 0 ? (
             <div className="overflow-x-auto">
@@ -125,20 +125,18 @@ export default function RequirementsTab({ state }: { state: AppState }) {
           )}
         </Card>
 
-        {/* signals and tags */}
+        {/* priority and tags */}
         <div className="space-y-4">
           <Card className="p-4">
-            <p className="sf-eyebrow">Priority distribution</p>
-            <h3 className="sf-section-title mb-3">Signal Mix</h3>
+            <p className="sf-eyebrow">Priority breakdown</p>
+            <h3 className="sf-section-title mb-3">Distribution</h3>
             <div className="space-y-3">
               {groups.map((group) => {
                 const color = PRIORITY[group.key].color;
                 return (
                   <div key={group.key}>
                     <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-                      <span className="flex items-center gap-1.5">
-                        <span className="sf-status-dot" style={{ color }} /> {group.label}
-                      </span>
+                      <span style={{ color }}>{group.label}</span>
                       <span>{group.count}</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)]">
@@ -201,7 +199,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
           {req.interview_process.length > 0 ? (
             <ol className="space-y-3">
               {req.interview_process.map((stage, i) => (
-                <li key={i} className="flex gap-3">
+                <li key={`${stage}-${i}`} className="flex gap-3">
                   <span className="sf-mono grid h-6 w-6 shrink-0 place-items-center rounded border border-[var(--sf-border)] bg-[var(--sf-surface-strong)] text-[10px] text-[var(--sf-accent)]">
                     {String(i + 1).padStart(2, "0")}
                   </span>
@@ -210,7 +208,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
               ))}
             </ol>
           ) : (
-            <p className="sf-muted text-sm">Standard technical and behavioral process.</p>
+            <p className="sf-muted text-sm">No interview stages listed.</p>
           )}
         </Card>
 
@@ -221,7 +219,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
             <div className="space-y-2">
               {recommendations.map((rec, i) => (
                 <div
-                  key={i}
+                  key={`${rec.title}-${rec.type}-${i}`}
                   className="rounded-md border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-3"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -232,7 +230,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
                       </p>
                     </div>
                     <span className="sf-mono shrink-0 text-[10px] text-[var(--sf-accent)]">
-                      ~{rec.effort_hours}h
+                      {rec.effort_hours} h
                     </span>
                   </div>
                   <p className="sf-muted mt-1.5 text-xs">{rec.why}</p>
@@ -240,7 +238,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
               ))}
             </div>
           ) : (
-            <p className="sf-muted text-sm">No additional recommendations generated yet.</p>
+            <p className="sf-muted text-sm">No extra recommendations.</p>
           )}
         </Card>
       </div>

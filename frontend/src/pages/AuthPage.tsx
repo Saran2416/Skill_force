@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, apiErrorMessage } from "../api";
 import type { SessionResponse } from "../types";
-import { Alert, Card, Pill } from "../components/ui";
+import { Alert, Card } from "../components/ui";
 
 function EyeIcon({ visible }: { visible: boolean }) {
   return (
@@ -34,6 +34,7 @@ function EyeIcon({ visible }: { visible: boolean }) {
 }
 
 function PasswordField({
+  id,
   label,
   value,
   onChange,
@@ -42,6 +43,7 @@ function PasswordField({
   visible,
   onToggle,
 }: {
+  id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -52,9 +54,12 @@ function PasswordField({
 }) {
   return (
     <div>
-      <label className="sf-label">{label}</label>
+      <label className="sf-label" htmlFor={id}>
+        {label}
+      </label>
       <div className="relative">
         <input
+          id={id}
           className="sf-input sf-input-password"
           type={visible ? "text" : "password"}
           placeholder={placeholder}
@@ -76,17 +81,20 @@ function PasswordField({
   );
 }
 
-const PREVIEW_STEPS = [
-  { label: "Frontend fundamentals", status: "done", color: "var(--sf-success)" },
-  { label: "Data structures", status: "doing", color: "var(--sf-accent)" },
-  { label: "System design", status: "todo", color: "var(--sf-muted)" },
+const STEPS = [
+  "Set your target role and record what you already know.",
+  "See the skills your target role expects and where you stand.",
+  "Follow a step-by-step roadmap and track your progress.",
 ];
 
-/**
- * Authentication screen: sign in, create account, and (in fixture mode)
- * one-click demo access.
- */
-export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) => void }) {
+/** Authentication screen for sign in, account creation, and local demo access. */
+export default function AuthPage({
+  onAuthed,
+  fixtureMode,
+}: {
+  onAuthed: (s: SessionResponse) => void;
+  fixtureMode: boolean;
+}) {
   const [tab, setTab] = useState<"login" | "signup">("login");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -161,87 +169,52 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
       />
 
       <div className="relative grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-        {/* product pitch and roadmap preview */}
         <section className="order-2 space-y-4 lg:order-1">
-          <Pill>
-            <span className="sf-status-dot text-[var(--sf-accent)]" /> Career roadmap engine
-          </Pill>
           <div>
-            <h1>
-              Plan the next move with <span className="text-[var(--sf-accent)]">clarity.</span>
-            </h1>
+            <p className="sf-eyebrow">SkillForce</p>
+            <h1>A career plan built around your target role.</h1>
             <p className="sf-muted mt-1 max-w-xl">
-              SkillForce maps your profile to a target role, exposes the gaps, and turns them into
-              a checkpoint-by-checkpoint plan.
+              See the skills you need, find the gaps, and work through a clear plan.
             </p>
           </div>
 
-          <Card className="relative overflow-hidden p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="sf-eyebrow">Roadmap preview</p>
-                <h2 className="sf-section-title">Your plan, at a glance</h2>
-              </div>
-              <span className="sf-pill">3 checkpoints</span>
-            </div>
-            <div className="relative space-y-3 pl-6">
-              <div className="absolute bottom-3 left-[9px] top-3 w-px bg-[var(--sf-border)]" />
-              {PREVIEW_STEPS.map((step, i) => (
-                <div key={step.label} className="relative flex items-center gap-3">
-                  <span
-                    className="absolute -left-6 grid h-5 w-5 place-items-center rounded-full border-2 bg-[var(--sf-surface)] font-mono text-[9px]"
-                    style={{ color: step.color, borderColor: step.color }}
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="flex-1 text-sm font-medium">{step.label}</span>
-                  <span
-                    className="sf-mono text-[10px] uppercase tracking-wider"
-                    style={{ color: step.color }}
-                  >
-                    {step.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <div className="grid grid-cols-3 gap-2">
-            {["Profile", "Assess", "Adapt"].map((label, i) => (
-              <Card key={label} className="p-3">
-                <p className="sf-mono text-[10px] text-[var(--sf-accent)]">
-                  {String(i + 1).padStart(2, "0")}
-                </p>
-                <p className="mt-1 text-xs font-semibold">{label}</p>
-              </Card>
-            ))}
-          </div>
-
           <Card className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="sf-eyebrow">Demo access</p>
-                <h2 className="sf-section-title">Explore without setup</h2>
-                <p className="sf-muted mt-1 text-xs">
-                  Open a preloaded sample profile with one click.
-                </p>
-              </div>
-              <button
-                className="sf-btn shrink-0"
-                onClick={() => void demo()}
-                disabled={busy}
-                data-testid="demo-login"
-              >
-                Continue with demo account
-              </button>
-            </div>
+            <p className="sf-eyebrow">How it works</p>
+            <h2 className="sf-section-title mb-3">From profile to plan</h2>
+            <ol className="space-y-3">
+              {STEPS.map((step, i) => (
+                <li key={step} className="flex gap-3 text-sm">
+                  <span className="sf-mono grid h-6 w-6 shrink-0 place-items-center rounded border border-[var(--sf-border)] bg-[var(--sf-surface-strong)] text-[10px] text-[var(--sf-accent)]">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
           </Card>
+
+          {fixtureMode && (
+            <Card className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="sf-eyebrow">Demo account</p>
+                  <h2 className="sf-section-title">Open the sample profile</h2>
+                  <p className="sf-muted mt-1 text-xs">No setup needed.</p>
+                </div>
+                <button
+                  className="sf-btn shrink-0"
+                  onClick={() => void demo()}
+                  disabled={busy}
+                >
+                  Use demo account
+                </button>
+              </div>
+            </Card>
+          )}
         </section>
 
-        {/* authentication card */}
         <Card className="order-1 p-5 sm:p-6 lg:order-2">
           <div className="mb-4">
-            <p className="sf-eyebrow">Secure access</p>
             <h2 className="sf-page-title">Welcome to SkillForce</h2>
             <p className="sf-muted text-xs">Sign in or create an account to continue.</p>
           </div>
@@ -277,8 +250,11 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
                 className="space-y-4"
               >
                 <div>
-                  <label className="sf-label">Username</label>
+                  <label className="sf-label" htmlFor="login-username">
+                    Username
+                  </label>
                   <input
+                    id="login-username"
                     className="sf-input"
                     placeholder="e.g. aarav"
                     value={loginUser}
@@ -287,6 +263,7 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
                   />
                 </div>
                 <PasswordField
+                  id="login-password"
                   label="Password"
                   value={loginPass}
                   onChange={setLoginPass}
@@ -295,7 +272,7 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
                   onToggle={() => setShowLoginPass((v) => !v)}
                 />
                 <button className="sf-btn sf-btn-primary w-full" disabled={busy} type="submit">
-                  {busy ? "Signing in…" : "Sign in"}
+                  {busy ? "Signing in..." : "Sign in"}
                 </button>
               </form>
             ) : (
@@ -307,8 +284,11 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
                 className="space-y-4"
               >
                 <div>
-                  <label className="sf-label">Username</label>
+                  <label className="sf-label" htmlFor="signup-username">
+                    Username
+                  </label>
                   <input
+                    id="signup-username"
                     className="sf-input"
                     placeholder="Choose a username"
                     value={signUser}
@@ -317,6 +297,7 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
                   />
                 </div>
                 <PasswordField
+                  id="signup-password"
                   label="Password"
                   value={signPass}
                   onChange={setSignPass}
@@ -326,6 +307,7 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
                   onToggle={() => setShowSignPass((v) => !v)}
                 />
                 <PasswordField
+                  id="signup-confirm"
                   label="Confirm password"
                   value={signConfirm}
                   onChange={setSignConfirm}
@@ -334,15 +316,11 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
                   onToggle={() => setShowConfirmPass((v) => !v)}
                 />
                 <button className="sf-btn sf-btn-primary w-full" disabled={busy} type="submit">
-                  {busy ? "Creating account…" : "Create account"}
+                  {busy ? "Creating account..." : "Create account"}
                 </button>
               </form>
             )}
           </div>
-
-          <p className="sf-muted mt-5 text-[11px]">
-            Your profile and progress stay saved to your account.
-          </p>
         </Card>
       </div>
     </div>

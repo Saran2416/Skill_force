@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, apiErrorMessage } from "../api";
 import type { AppState, Quiz, ScoreResponse, ScoreResult } from "../types";
 import { Alert, Card, Metric, Pill } from "../components/ui";
@@ -6,12 +6,11 @@ import { ProgressBar, Select } from "../components/inputs";
 
 interface Props {
   state: AppState;
-  explanation: string;
   onDone: (resp: ScoreResponse) => void;
   clearFlash: () => void;
 }
 
-export default function AssessmentTab({ state, explanation, onDone, clearFlash }: Props) {
+export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
   const candidateSkills = useMemo(() => {
     const names: string[] = [];
     state.profile.skills.forEach((s) => names.push(s.name));
@@ -22,6 +21,10 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
   }, [state.profile.skills, state.requirements?.requirements, state.roadmap?.steps]);
 
   const [skill, setSkill] = useState(candidateSkills[0]);
+
+  useEffect(() => {
+    if (!candidateSkills.includes(skill)) setSkill(candidateSkills[0]);
+  }, [candidateSkills, skill]);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [quizSkill, setQuizSkill] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -81,7 +84,6 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
       });
       setLastResult(resp.result);
       onDone(resp);
-      if (resp.error) setError(resp.error);
     } catch (e) {
       setError(apiErrorMessage(e, "Failed to simulate score."));
     } finally {
@@ -105,7 +107,6 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
       setQuizSkill(null);
       setAnswers({});
       setQuestionIndex(0);
-      if (resp.error) setError(resp.error);
     } catch (e) {
       setError(apiErrorMessage(e, "Failed to submit quiz."));
     } finally {
@@ -113,25 +114,23 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
     }
   };
 
-  const showFeedback = lastResult !== null || Boolean(explanation);
+  const showFeedback = lastResult !== null;
   const totalQuestions = quiz?.questions.length ?? 0;
   const answeredCount = quiz
     ? quiz.questions.filter((q) => answers[q.id] !== undefined).length
     : 0;
+  const allAnswered = quiz !== null && totalQuestions > 0 && answeredCount === totalQuestions;
   const currentQuestion = quiz?.questions[Math.min(questionIndex, Math.max(totalQuestions - 1, 0))];
 
   return (
     <div className="sf-animate space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="sf-eyebrow">Workspace / Assessment</p>
-          <h2 className="sf-page-title">Skill Verification</h2>
-          <p className="sf-muted">Validate proficiency with a live quiz or a simulated score.</p>
+          <p className="sf-eyebrow">Assessment</p>
+          <h2 className="sf-page-title">Assessments</h2>
+          <p className="sf-muted">Take a quiz or enter a score for a skill.</p>
         </div>
-        <Pill>
-          <span className="sf-status-dot text-[var(--sf-accent)]" />
-          {candidateSkills.length} skills available
-        </Pill>
+        <Pill>{candidateSkills.length} skills available</Pill>
       </header>
 
       {error && <Alert kind="error">{error}</Alert>}
@@ -176,8 +175,8 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
           <div className="relative">
             <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="sf-eyebrow">01 / Verification</p>
-                <h3 className="sf-section-title">Live Quiz</h3>
+                <p className="sf-eyebrow">01 / Quiz</p>
+                <h3 className="sf-section-title">Quiz</h3>
               </div>
               {quiz && quizMatchesSelection && (
                 <button className="sf-btn text-xs" onClick={clearQuiz}>
@@ -190,20 +189,14 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
               <div className="rounded-lg border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-5">
                 <p className="text-lg font-semibold">Test your knowledge of {skill}</p>
                 <p className="sf-muted mt-1 text-sm">
-                  Generate a five-question multiple-choice assessment. Results update your level
-                  and roadmap automatically.
+                  Answer five questions to update your level and roadmap.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <span className="sf-pill">5 questions</span>
-                  <span className="sf-pill">Multiple choice</span>
-                  <span className="sf-pill">Auto-scored</span>
-                </div>
                 <button
                   className="sf-btn sf-btn-primary mt-5 w-full font-mono text-xs uppercase tracking-wider"
                   disabled={busy !== null}
                   onClick={() => void generateQuiz()}
                 >
-                  {busy === "quiz" ? "Generating quiz…" : "Generate Quiz"}
+                  {busy === "quiz" ? "Generating quiz..." : "Generate Quiz"}
                 </button>
               </div>
             ) : (
@@ -244,7 +237,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
                       const selected = answers[currentQuestion.id] === i;
                       return (
                         <label
-                          key={i}
+                          key={`${opt}-${i}`}
                           className={`flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition ${
                             selected
                               ? "border-[var(--sf-accent)] bg-[var(--sf-pill-bg)]"
@@ -286,10 +279,11 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
                   ) : (
                     <button
                       className="sf-btn sf-btn-primary flex-1 font-mono text-xs uppercase tracking-wider"
-                      disabled={busy !== null}
+                      disabled={busy !== null || !allAnswered}
+                      title={allAnswered ? undefined : "Answer every question first"}
                       onClick={() => void submitQuiz()}
                     >
-                      {busy === "submit" ? "Scoring answers…" : "Submit Quiz Answers"}
+                      {busy === "submit" ? "Scoring answers..." : "Submit Quiz Answers"}
                     </button>
                   )}
                 </div>
@@ -305,7 +299,9 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
             <h3 className="sf-section-title mb-2">Score Simulator</h3>
             <p className="sf-muted text-xs">Test how a result changes your plan.</p>
             <div className="mt-4 flex items-end justify-between">
-              <span className="sf-eyebrow">Simulated Score</span>
+              <label className="sf-label" htmlFor="sim-score">
+                Simulated Score
+              </label>
               <span className="sf-mono text-2xl font-semibold text-[var(--sf-accent)]">
                 {simScore}%
               </span>
@@ -325,7 +321,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
               disabled={busy !== null}
               onClick={() => void submitSimulated()}
             >
-              {busy === "sim" ? "Calculating…" : "Submit Score"}
+              {busy === "sim" ? "Calculating..." : "Submit Score"}
             </button>
           </Card>
 
@@ -348,14 +344,6 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
                   </div>
                 </div>
               )}
-              {explanation && (
-                <div className="mt-3">
-                  <Alert kind="info">
-                    <strong>Mentor Insights &amp; System Changes:</strong>
-                    <p className="mt-1.5 whitespace-pre-wrap">{explanation}</p>
-                  </Alert>
-                </div>
-              )}
             </Card>
           )}
         </div>
@@ -364,7 +352,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
       {/* history */}
       {state.scores.length > 0 && (
         <Card className="p-4">
-          <p className="sf-eyebrow">Activity</p>
+          <p className="sf-eyebrow">History</p>
           <h3 className="sf-section-title mb-3">Assessment History</h3>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
@@ -378,7 +366,10 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
               </thead>
               <tbody>
                 {[...state.scores].reverse().map((score, i) => (
-                  <tr key={i} className="border-b border-[var(--sf-border-soft)]">
+                  <tr
+                    key={`${score.skill}-${score.score_percent}-${i}`}
+                    className="border-b border-[var(--sf-border-soft)]"
+                  >
                     <td className="py-2 pr-3 font-medium">{score.skill}</td>
                     <td className="sf-mono px-3 py-2">
                       {Number(score.score_percent).toLocaleString()}%
@@ -386,10 +377,9 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
                     <td className="sf-mono px-3 py-2">{score.new_level}/5</td>
                     <td className="pl-3 py-2">
                       <span
-                        className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase"
+                        className="font-mono text-[10px] uppercase"
                         style={{ color: score.weak ? "var(--sf-danger)" : "var(--sf-success)" }}
                       >
-                        <span className="sf-status-dot" />
                         {score.weak ? "Yes" : "No"}
                       </span>
                     </td>

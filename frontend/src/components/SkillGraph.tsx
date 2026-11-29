@@ -63,15 +63,15 @@ export default function SkillGraph({
   }
 
   const ringPoints = nodes.map((node) => `${node.x},${node.y}`).join(" ");
-  const roleLabel = role.length > 22 ? `${role.slice(0, 21)}…` : role;
+  const roleLabel = role.length > 22 ? `${role.slice(0, 21)}...` : role;
 
   return (
     <div>
       <svg
         className="sf-graph"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        role="img"
-        aria-label={`Skill dependency graph for ${role}`}
+        role="group"
+        aria-label={`Required skills for ${role}`}
       >
         {/* reference grid */}
         <line className="sf-graph-grid" x1={CENTER_X} y1="30" x2={CENTER_X} y2={HEIGHT - 30} />
@@ -107,7 +107,7 @@ export default function SkillGraph({
           {roleLabel}
         </text>
         <text x={CENTER_X} y={CENTER_Y + 12} textAnchor="middle" className="sf-graph-sublabel">
-          TARGET ROLE
+          TARGET
         </text>
 
         {/* skill nodes */}
@@ -128,7 +128,6 @@ export default function SkillGraph({
               tabIndex={0}
               aria-label={`${node.row.skill}, ${node.row.status}, current ${node.row.current} of required ${node.row.required}`}
               onClick={() => setSelected(node.row.skill)}
-              onMouseEnter={() => setSelected(node.row.skill)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
@@ -153,7 +152,6 @@ export default function SkillGraph({
                 strokeWidth={2}
               />
               <circle
-                className={node.row.status === "missing" ? "sf-graph-pulse" : ""}
                 cx={node.x}
                 cy={node.y}
                 r={nodeRadius * 0.42}
@@ -174,7 +172,7 @@ export default function SkillGraph({
       {active && (
         <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[var(--sf-border-soft)] pt-3 sm:grid-cols-4">
           <div>
-            <p className="sf-eyebrow">Selected node</p>
+            <p className="sf-eyebrow">Selected skill</p>
             <p className="font-semibold">{active.skill}</p>
           </div>
           <div>
@@ -196,17 +194,11 @@ export default function SkillGraph({
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--sf-muted)]">
-        <span className="sf-eyebrow mr-1">Signal</span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="sf-status-dot text-[var(--sf-success)]" /> Met
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="sf-status-dot text-[var(--sf-accent)]" /> Gap
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="sf-status-dot text-[var(--sf-danger)]" /> Critical gap
-        </span>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <span className="sf-eyebrow mr-1">Status</span>
+        <span className="font-medium text-[var(--sf-success)]">Met</span>
+        <span className="font-medium text-[var(--sf-accent)]">Gap</span>
+        <span className="font-medium text-[var(--sf-danger)]">Critical gap</span>
       </div>
     </div>
   );

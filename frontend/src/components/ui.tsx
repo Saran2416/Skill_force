@@ -30,13 +30,17 @@ export function Alert({
     error: "border-[var(--sf-danger)]/40 bg-[var(--sf-danger-bg)] text-[var(--sf-danger)]",
   };
   return (
-    <div className={`rounded-xl border px-4 py-3 text-sm font-medium ${styles[kind]}`}>
+    <div
+      role={kind === "error" ? "alert" : "status"}
+      aria-live={kind === "error" ? "assertive" : "polite"}
+      className={`rounded-xl border px-4 py-3 text-sm font-medium ${styles[kind]}`}
+    >
       {children}
     </div>
   );
 }
 
-/** Shared confidence pill for curated and AI-estimated role requirements. */
+/** Shared badge for verified and estimated role requirements. */
 export function ConfidenceBadge({ confidence }: { confidence: "curated" | "ai_estimated" }) {
   const curated = confidence === "curated";
   return (
@@ -44,16 +48,20 @@ export function ConfidenceBadge({ confidence }: { confidence: "curated" | "ai_es
       className="inline-block rounded-lg px-2.5 py-0.5 text-xs font-semibold text-white"
       style={{ background: curated ? "var(--sf-success)" : "var(--sf-accent)" }}
     >
-      {curated ? "Curated" : "AI-estimated"}
+      {curated ? "Verified" : "Estimated"}
     </span>
   );
 }
 
 export function Spinner({ label }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 text-sm text-[var(--sf-muted)]">
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center gap-2 text-sm text-[var(--sf-muted)]"
+    >
       <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[var(--sf-accent)] border-t-transparent" />
-      {label ?? "Loading…"}
+      {label ?? "Loading..."}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, apiErrorMessage } from "../api";
 import type { AppState, MetaResponse, MutationResponse } from "../types";
-import { Alert, Card, Metric, Pill } from "../components/ui";
+import { Alert, Card, Metric } from "../components/ui";
 import { MultiSelect, ProgressBar, Select } from "../components/inputs";
 
 interface Props {
@@ -89,7 +89,7 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
             if (m.companies.includes(stored)) {
               setCompanyChoice(stored);
             } else {
-              setCompanyChoice("Other...");
+              setCompanyChoice("Other");
               setCustomCompanyActive(true);
               setCustomCompany(stored);
             }
@@ -110,12 +110,16 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
   }, []);
 
   if (!meta || !hydrated) {
-    return <p className="sf-muted">Loading profile options…</p>;
+    return localError ? (
+      <Alert kind="error">{localError}</Alert>
+    ) : (
+      <p className="sf-muted">Loading profile options...</p>
+    );
   }
 
-  const companyOptions = [...meta.companies, "Other..."];
+  const companyOptions = [...meta.companies, "Other"];
   const finalCompany =
-    companyChoice === "Other..." ? customCompany.trim() || null : companyChoice || null;
+    companyChoice === "Other" ? customCompany.trim() || null : companyChoice || null;
 
   const submit = async () => {
     clearFlash();
@@ -153,27 +157,21 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
     }
   };
 
-  const readiness = state.gap ? `${Number(state.gap.match_percent).toLocaleString()}%` : "—";
+  const readiness = state.gap ? `${Number(state.gap.match_percent).toLocaleString()}%` : "None";
 
   return (
     <div className="sf-animate space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="sf-eyebrow">Workspace / Profile</p>
-          <h2 className="sf-page-title">Operator Profile</h2>
-          <p className="sf-muted">Define who you are, what you know, and where you are heading.</p>
-        </div>
-        <Pill>
-          <span className="sf-status-dot text-[var(--sf-accent)]" />
-          {state.profile.name ? "Synced" : "Draft"}
-        </Pill>
+      <header>
+        <p className="sf-eyebrow">Profile</p>
+        <h2 className="sf-page-title">Your Profile</h2>
+        <p className="sf-muted">Set your target and record what you already know.</p>
       </header>
 
       {localError && <Alert kind="error">{localError}</Alert>}
 
       {/* status readouts */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric label="Operator" value={name || userId} />
+        <Metric label="Name" value={name || userId} />
         <Metric label="Target Role" value={role || "Not set"} />
         <Metric label="Target Company" value={finalCompany || "Any"} />
         <Metric label="Role Match" value={readiness} />
@@ -184,15 +182,18 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
         <div className="space-y-4">
           <Card className="p-4">
             <p className="sf-eyebrow">01 / Identity</p>
-            <h3 className="sf-section-title mb-3">Operator Details</h3>
-            <label className="sf-label">Full Name</label>
+            <h3 className="sf-section-title mb-3">Your Details</h3>
+            <label className="sf-label" htmlFor="profile-name">
+              Full Name
+            </label>
             <input
+              id="profile-name"
               className="sf-input"
               placeholder="Enter your full name"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <p className="sf-muted mt-2 text-xs">Required to activate your workspace.</p>
+            <p className="sf-muted mt-2 text-xs">Required.</p>
           </Card>
 
           <Card className="p-4">
@@ -215,7 +216,7 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
                   value={companyChoice}
                   onChange={(v) => {
                     setCompanyChoice(v);
-                    setCustomCompanyActive(v === "Other...");
+                    setCustomCompanyActive(v === "Other");
                   }}
                   options={companyOptions}
                   placeholder="Select a target company"
@@ -223,8 +224,11 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
                 />
                 {customCompanyActive && (
                   <div className="mt-3">
-                    <label className="sf-label">Specify Company Name</label>
+                    <label className="sf-label" htmlFor="profile-custom-company">
+                      Specify Company Name
+                    </label>
                     <input
+                      id="profile-custom-company"
                       className="sf-input"
                       placeholder="e.g. Acme Corp"
                       value={customCompany}
@@ -235,25 +239,24 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
               </div>
             </div>
             {!role && (
-              <p className="mt-3 flex items-center gap-2 text-sm text-[var(--sf-danger)]">
-                <span className="sf-status-dot" />
-                Select a target role to generate your personalized roadmap.
+              <p className="mt-3 text-sm text-[var(--sf-danger)]">
+                Select a target role to generate your roadmap.
               </p>
             )}
           </Card>
 
           <Card className="p-4">
-            <p className="sf-eyebrow">Commit</p>
+            <p className="sf-eyebrow">Save</p>
             <h3 className="sf-section-title mb-2">Generate Plan</h3>
             <p className="sf-muted mb-3 text-xs">
-              Saving refreshes requirements, gap analysis, and the full learning roadmap.
+              Saving refreshes your requirements, gaps, and roadmap.
             </p>
             <button
               className="sf-btn sf-btn-primary w-full font-mono text-xs uppercase tracking-wider"
               disabled={saving}
               onClick={() => void submit()}
             >
-              {saving ? "Saving and generating…" : "Save Profile"}
+              {saving ? "Saving and generating..." : "Save Profile"}
             </button>
           </Card>
         </div>
@@ -263,8 +266,8 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
           <Card className="p-4">
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>
-                <p className="sf-eyebrow">03 / Capabilities</p>
-                <h3 className="sf-section-title">Skill Inventory</h3>
+                <p className="sf-eyebrow">03 / Skills</p>
+                <h3 className="sf-section-title">Your Skills</h3>
               </div>
               <span className="sf-pill">{selectedSkills.length} selected</span>
             </div>
@@ -272,12 +275,13 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
               Choose from the dictionary or add your own. Leave empty to build from scratch.
             </p>
 
-            <label className="sf-label">Select skills</label>
+            <span className="sf-label">Select skills</span>
             <MultiSelect
               values={selectedSkills}
               onChange={setSelectedSkills}
               options={meta.known_skills}
-              placeholder="Choose skills from the list"
+              placeholder="Choose skills"
+              ariaLabel="Select skills"
               searchable
             />
 
@@ -317,8 +321,11 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
             )}
 
             <div className="mt-4">
-              <label className="sf-label">Additional / custom skills</label>
+              <label className="sf-label" htmlFor="profile-custom-skills">
+                Additional Skills
+              </label>
               <textarea
+                id="profile-custom-skills"
                 className="sf-textarea"
                 rows={3}
                 placeholder={"Figma: 2\nPublic Speaking: 4"}
@@ -333,16 +340,20 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
             <h3 className="sf-section-title mb-3">Credentials &amp; Projects</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="sf-label">Certifications</label>
+                <span className="sf-label">Certifications</span>
                 <MultiSelect
                   values={selectedCerts}
                   onChange={setSelectedCerts}
                   options={meta.known_certs}
                   placeholder="Choose certifications"
+                  ariaLabel="Certifications"
                   searchable
                 />
-                <label className="sf-label mt-3">Additional certifications</label>
+                <label className="sf-label mt-3" htmlFor="profile-custom-certs">
+                  Additional Certifications
+                </label>
                 <textarea
+                  id="profile-custom-certs"
                   className="sf-textarea"
                   rows={3}
                   placeholder={"Scrum Master (CSM)\nCompany-specific certification"}
@@ -351,8 +362,11 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
                 />
               </div>
               <div>
-                <label className="sf-label">Key Projects</label>
+                <label className="sf-label" htmlFor="profile-projects">
+                  Key Projects
+                </label>
                 <textarea
+                  id="profile-projects"
                   className="sf-textarea"
                   rows={5}
                   placeholder={"Personal portfolio website\nSales dashboard in Excel"}

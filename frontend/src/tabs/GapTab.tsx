@@ -91,14 +91,11 @@ export default function GapTab({ state }: { state: AppState }) {
     <div className="sf-animate space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="sf-eyebrow">Workspace / Gap Analysis</p>
+          <p className="sf-eyebrow">Gap Analysis</p>
           <h2 className="sf-page-title">Skill Gap &amp; Readiness</h2>
-          <p className="sf-muted">Inspect each skill tower to compare current and required levels.</p>
+          <p className="sf-muted">Compare your current level with each requirement.</p>
         </div>
-        <Pill>
-          <span className="sf-status-dot text-[var(--sf-danger)]" />
-          {comparison.filter((c) => c.gap > 0).length} gaps
-        </Pill>
+        <Pill>{comparison.filter((c) => c.gap > 0).length} gaps</Pill>
       </header>
 
       {/* readouts */}
@@ -107,8 +104,8 @@ export default function GapTab({ state }: { state: AppState }) {
           <Metric label="Role Match" value={`${Number(gap.match_percent).toLocaleString()}%`} />
         </Card>
         <Alert kind="info">
-          Readiness is weighted by priority: <strong>must-have</strong> skills carry 3× weight,{" "}
-          <strong>good-to-have</strong> 2×, and <strong>bonus</strong> 1×.
+          Readiness is weighted by priority: <strong>must-have</strong> skills count three times,{" "}
+          <strong>good-to-have</strong> twice, and <strong>bonus</strong> once.
         </Alert>
       </div>
 
@@ -117,16 +114,12 @@ export default function GapTab({ state }: { state: AppState }) {
         <Card className="min-w-0 p-4">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="sf-eyebrow">Comparison towers</p>
-              <h3 className="sf-section-title">Current vs. Required</h3>
+              <p className="sf-eyebrow">Skills</p>
+              <h3 className="sf-section-title">Current and Required</h3>
             </div>
-            <div className="flex items-center gap-3 text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="sf-status-dot text-[var(--sf-accent)]" /> Current
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="sf-status-dot text-[var(--sf-danger)]" /> Required
-              </span>
+            <div className="flex items-center gap-3 text-[10px] uppercase tracking-wider">
+              <span className="font-medium text-[var(--sf-accent)]">Current</span>
+              <span className="font-medium text-[var(--sf-danger)]">Required</span>
             </div>
           </div>
 
@@ -171,7 +164,7 @@ export default function GapTab({ state }: { state: AppState }) {
 
         {/* selected comparison */}
         <Card className="p-4">
-          <p className="sf-eyebrow">Node detail</p>
+          <p className="sf-eyebrow">Skill detail</p>
           <h3 className="sf-section-title">{active ? active.skill : "No skill selected"}</h3>
           {active ? (
             <>
@@ -237,8 +230,8 @@ export default function GapTab({ state }: { state: AppState }) {
       {/* radar and strengths */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="min-w-0 p-4">
-          <p className="sf-eyebrow">Competency radar</p>
-          <h3 className="sf-section-title mb-2">Coverage Overview</h3>
+          <p className="sf-eyebrow">Coverage</p>
+          <h3 className="sf-section-title mb-2">Current and Required</h3>
           {radar && radarRows.length > 0 ? (
             <div className="sf-scroll h-72 w-full overflow-x-auto">
               <div className="h-full min-w-[320px]">
@@ -280,14 +273,12 @@ export default function GapTab({ state }: { state: AppState }) {
         </Card>
 
         <Card className="p-4">
-          <p className="sf-eyebrow">Positive signals</p>
-          <h3 className="sf-section-title mb-3">Core Strengths</h3>
+          <h3 className="sf-section-title mb-3">Strengths</h3>
           {gap.strengths.length > 0 ? (
             <ul className="space-y-2 text-sm">
               {gap.strengths.map((s) => (
-                <li key={s} className="flex gap-2">
-                  <span className="sf-status-dot mt-2 shrink-0 text-[var(--sf-success)]" />
-                  <span>{s}</span>
+                <li key={s} className="text-[var(--sf-success)]">
+                  {s}
                 </li>
               ))}
             </ul>
@@ -299,8 +290,8 @@ export default function GapTab({ state }: { state: AppState }) {
 
       {/* gap list */}
       <Card className="p-4">
-        <p className="sf-eyebrow">Deficit register</p>
-        <h3 className="sf-section-title mb-3">Identified Gaps</h3>
+        <p className="sf-eyebrow">Gaps</p>
+        <h3 className="sf-section-title mb-3">Skills to Work On</h3>
         {gap.gaps.length > 0 ? (
           <div className="space-y-2">
             {gap.gaps.map((item) => (
@@ -315,7 +306,7 @@ export default function GapTab({ state }: { state: AppState }) {
               >
                 <span className="font-medium">{item.skill}</span>
                 <span className="sf-mono text-xs text-[var(--sf-muted)]">
-                  {item.current}/5 → {item.required}/5
+                  {item.current}/5 to {item.required}/5
                 </span>
                 <span
                   className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"

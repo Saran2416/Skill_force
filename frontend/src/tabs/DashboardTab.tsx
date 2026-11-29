@@ -41,8 +41,7 @@ export default function DashboardTab({ state }: { state: AppState }) {
   if (!requirements) {
     return (
       <Card className="p-5 text-sm">
-        Your dashboard is empty. Complete the <strong>Profile</strong> tab to generate a
-        personalised match analysis.
+        Complete your profile to generate your dashboard.
       </Card>
     );
   }
@@ -51,10 +50,10 @@ export default function DashboardTab({ state }: { state: AppState }) {
   const gap = state.gap;
   const targetRole = (profile.target_role ?? "").trim() || "Not set";
   const company = requirements.company || "Any company";
-  const match = gap ? `${Number(gap.match_percent).toLocaleString()}%` : "—";
+  const match = gap ? `${Number(gap.match_percent).toLocaleString()}%` : "None";
 
   if (loadError) return <Alert kind="error">{loadError}</Alert>;
-  if (!model) return <Spinner label="Loading dashboard…" />;
+  if (!model) return <Spinner label="Loading dashboard..." />;
 
   const prog = model.progress;
   const criticalCount = model.required_skills.filter((s) => s.status === "missing").length;
@@ -63,9 +62,9 @@ export default function DashboardTab({ state }: { state: AppState }) {
     <div className="sf-animate space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="sf-eyebrow">Workspace / Dashboard</p>
-          <h2 className="sf-page-title">Career Control</h2>
-          <p className="sf-muted">Signals, dependencies, and next actions for your target role.</p>
+          <p className="sf-eyebrow">Dashboard</p>
+          <h2 className="sf-page-title">Overview</h2>
+          <p className="sf-muted">Your role, progress, and next steps.</p>
         </div>
         <ConfidenceBadge confidence={requirements.confidence} />
       </header>
@@ -86,20 +85,20 @@ export default function DashboardTab({ state }: { state: AppState }) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-        {/* dependency map */}
+        {/* required skills map */}
         <Card className="min-w-0 p-4">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="sf-eyebrow">Dependency map</p>
-              <h3 className="sf-section-title">Skill Network</h3>
+              <p className="sf-eyebrow">Role requirements</p>
+              <h3 className="sf-section-title">Skill Map</h3>
             </div>
             <div className="flex items-center gap-2">
               {criticalCount > 0 && (
                 <span className="sf-pill" style={{ color: "var(--sf-danger)" }}>
-                  <span className="sf-status-dot" /> {criticalCount} critical
+                  {criticalCount} critical
                 </span>
               )}
-              <span className="sf-pill">{model.required_skills.length} nodes</span>
+              <span className="sf-pill">{model.required_skills.length} skills</span>
             </div>
           </div>
           <div className="sf-scroll overflow-x-auto">
@@ -109,18 +108,14 @@ export default function DashboardTab({ state }: { state: AppState }) {
           </div>
         </Card>
 
-        {/* signals and next action */}
+        {/* strengths, gaps, and next step */}
         <div className="space-y-4">
           <Card className="p-4">
-            <p className="sf-eyebrow">Positive signals</p>
             <h3 className="sf-section-title">Strengths</h3>
             {model.advantages.length > 0 ? (
-              <ul className="mt-3 space-y-2">
-                {model.advantages.map((item, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-[var(--sf-text)]">
-                    <span className="sf-status-dot mt-2 shrink-0 text-[var(--sf-success)]" />
-                    <span>{item}</span>
-                  </li>
+              <ul className="mt-3 space-y-2 text-sm text-[var(--sf-text)]">
+                {model.advantages.map((item) => (
+                  <li key={item}>{item}</li>
                 ))}
               </ul>
             ) : (
@@ -129,15 +124,11 @@ export default function DashboardTab({ state }: { state: AppState }) {
           </Card>
 
           <Card className="p-4">
-            <p className="sf-eyebrow">Attention required</p>
-            <h3 className="sf-section-title">Risks &amp; Gaps</h3>
+            <h3 className="sf-section-title">Gaps</h3>
             {model.disadvantages.length > 0 ? (
-              <ul className="mt-3 space-y-2">
-                {model.disadvantages.map((item, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-[var(--sf-text)]">
-                    <span className="sf-status-dot mt-2 shrink-0 text-[var(--sf-danger)]" />
-                    <span>{item}</span>
-                  </li>
+              <ul className="mt-3 space-y-2 text-sm text-[var(--sf-text)]">
+                {model.disadvantages.map((item) => (
+                  <li key={item}>{item}</li>
                 ))}
               </ul>
             ) : (
@@ -146,8 +137,7 @@ export default function DashboardTab({ state }: { state: AppState }) {
           </Card>
 
           <Card className="p-4">
-            <p className="sf-eyebrow">Next action</p>
-            <h3 className="sf-section-title">Recommended Focus</h3>
+            <h3 className="sf-section-title">Next Step</h3>
             {prog.next_step ? (
               <p className="mt-2 text-sm">
                 Focus on <strong>{prog.next_step}</strong> to move your roadmap forward.
@@ -166,7 +156,7 @@ export default function DashboardTab({ state }: { state: AppState }) {
       {/* requirement and language detail */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
         <Card className="min-w-0 p-4">
-          <p className="sf-eyebrow">Requirement matrix</p>
+          <p className="sf-eyebrow">Requirements</p>
           <h3 className="sf-section-title mb-3">Required Skills</h3>
           {model.required_skills.length > 0 ? (
             <div className="overflow-x-auto">
@@ -205,8 +195,8 @@ export default function DashboardTab({ state }: { state: AppState }) {
         </Card>
 
         <Card className="p-4">
-          <p className="sf-eyebrow">Known languages</p>
-          <h3 className="sf-section-title mb-3">Your Stack</h3>
+          <p className="sf-eyebrow">Languages</p>
+          <h3 className="sf-section-title mb-3">Your Skills</h3>
           {model.known_languages.length > 0 ? (
             <div className="space-y-3">
               <div className="flex flex-wrap gap-1.5">
@@ -222,7 +212,7 @@ export default function DashboardTab({ state }: { state: AppState }) {
               {model.known_languages.map((s) => (
                 <div key={s.name}>
                   <p className="sf-mono mb-1 text-[10px] text-[var(--sf-muted)]">
-                    {s.name} — {s.level}/5
+                    {s.name} - {s.level}/5
                   </p>
                   <ProgressBar value={(s.level / 5) * 100} />
                 </div>
@@ -234,9 +224,9 @@ export default function DashboardTab({ state }: { state: AppState }) {
         </Card>
       </div>
 
-      {/* assessment telemetry */}
+      {/* assessment history */}
       <Card className="p-4">
-        <p className="sf-eyebrow">Telemetry</p>
+        <p className="sf-eyebrow">Assessments</p>
         <h3 className="sf-section-title mb-2">Assessment Scores</h3>
         {state.scores.length > 0 ? (
           <div className="h-56 w-full">

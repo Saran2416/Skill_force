@@ -27,7 +27,7 @@ const STATUS_BACKGROUND: Record<StepStatus, string> = {
 export default function RoadmapTab({ state }: { state: AppState }) {
   const roadmap = state.roadmap;
 
-  // Practice-task checkboxes are UI-local and are not persisted to the server.
+  // Task checkboxes are a local scratchpad and are not saved to the server.
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
 
@@ -47,18 +47,15 @@ export default function RoadmapTab({ state }: { state: AppState }) {
     <div className="sf-animate space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="sf-eyebrow">Workspace / Roadmap</p>
+          <p className="sf-eyebrow">Roadmap</p>
           <h2 className="sf-page-title">Learning Roadmap</h2>
           <p className="sf-muted">
             {roadmap.est_hours > 0
-              ? `~${roadmap.est_hours} hours to job readiness`
-              : "Your personalized sequence of skill checkpoints."}
+              ? `${roadmap.est_hours} hours estimated`
+              : "Your personalized sequence of learning steps."}
           </p>
         </div>
-        <Pill>
-          <span className="sf-status-dot text-[var(--sf-accent)]" />
-          {steps.length} checkpoints
-        </Pill>
+        <Pill>{steps.length} checkpoints</Pill>
       </header>
 
       {/* readouts */}
@@ -84,10 +81,10 @@ export default function RoadmapTab({ state }: { state: AppState }) {
         <div className="relative">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="sf-eyebrow">Sprint sequence</p>
-              <h3 className="sf-section-title">Checkpoint Timeline</h3>
+              <p className="sf-eyebrow">Roadmap</p>
+              <h3 className="sf-section-title">Checkpoints</h3>
             </div>
-            <span className="sf-muted text-xs">Select a checkpoint to open its to-do list.</span>
+            <span className="sf-muted text-xs">Select a step to open its tasks.</span>
           </div>
 
           <div className="sf-scroll overflow-x-auto pb-2">
@@ -165,11 +162,14 @@ export default function RoadmapTab({ state }: { state: AppState }) {
           )}
 
           <div className="mt-4">
-            <p className="sf-eyebrow mb-2">To-do list</p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="sf-eyebrow">To-do list</p>
+              <span className="text-[10px] text-[var(--sf-muted)]">Local scratchpad</span>
+            </div>
             {active.practice_tasks.length > 0 ? (
               <div className="space-y-1.5">
-                {active.practice_tasks.map((task, idx) => {
-                  const key = `${active.order}_${idx}`;
+                {active.practice_tasks.map((task) => {
+                  const key = `${active.skill}:${task}`;
                   return (
                     <label
                       key={key}
@@ -198,7 +198,7 @@ export default function RoadmapTab({ state }: { state: AppState }) {
 
           {active.resources.length > 0 && (
             <div className="mt-4">
-              <p className="sf-eyebrow mb-2">Resource kit</p>
+              <p className="sf-eyebrow mb-2">Resources</p>
               <div className="flex flex-wrap gap-1.5">
                 {active.resources.map((res) => (
                   <a
@@ -216,11 +216,11 @@ export default function RoadmapTab({ state }: { state: AppState }) {
           )}
         </Card>
 
-        {/* sprint activity */}
+        {/* progress */}
         <div className="space-y-4">
           <Card className="p-4">
-            <p className="sf-eyebrow">Sprint status</p>
-            <h3 className="sf-section-title mb-3">Progress</h3>
+            <p className="sf-eyebrow">Progress</p>
+            <h3 className="sf-section-title mb-3">Completion</h3>
             <div className="grid grid-cols-2 gap-3">
               <Metric label="Done" value={String(doneSteps)} />
               <Metric label="Remaining" value={String(steps.length - doneSteps)} />
@@ -231,7 +231,7 @@ export default function RoadmapTab({ state }: { state: AppState }) {
           </Card>
 
           <Card className="p-4">
-            <p className="sf-eyebrow">Checkpoint queue</p>
+            <p className="sf-eyebrow">Steps</p>
             <h3 className="sf-section-title mb-3">All Steps</h3>
             <div className="max-h-72 space-y-1 overflow-y-auto pr-1 sf-scroll">
               {steps.map((step) => {
@@ -246,14 +246,16 @@ export default function RoadmapTab({ state }: { state: AppState }) {
                         : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
                     }`}
                   >
-                    <span
-                      className="sf-status-dot shrink-0"
-                      style={{ color: STATUS_COLOR[step.status] }}
-                    />
                     <span className="sf-mono w-6 shrink-0 text-[10px]">
                       {String(step.order).padStart(2, "0")}
                     </span>
                     <span className="truncate">{step.skill}</span>
+                    <span
+                      className="ml-auto shrink-0 font-mono text-[9px] uppercase"
+                      style={{ color: STATUS_COLOR[step.status] }}
+                    >
+                      {step.status}
+                    </span>
                   </button>
                 );
               })}

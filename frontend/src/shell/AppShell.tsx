@@ -20,6 +20,14 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number];
 
+const LOG_LABELS: Record<string, string> = {
+  system: "Setup",
+  company_intel: "Requirements",
+  planner: "Roadmap",
+  assessor: "Assessment",
+  mentor: "Mentor",
+};
+
 function isProfileComplete(state: AppState): boolean {
   const p = state.profile;
   return Boolean((p.target_role ?? "").trim() && (p.name ?? "").trim());
@@ -68,7 +76,8 @@ export default function AppShell({
     setTab(next);
     clearFlash();
     setMobileNavOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   };
 
   const onProfileSaved = (resp: MutationResponse, goToDashboard = false) => {
@@ -138,8 +147,15 @@ export default function AppShell({
             </span>
             <div className="min-w-0">
               <h1 className="sf-brand">SkillForce</h1>
-              <p className="sf-eyebrow">Career control</p>
+              <p className="sf-eyebrow">Career workspace</p>
             </div>
+            <button
+              className="sf-btn ml-auto px-2 py-1 text-xs lg:hidden"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close navigation"
+            >
+              Close
+            </button>
           </div>
 
           <div className="mt-4">
@@ -166,7 +182,7 @@ export default function AppShell({
 
           <hr className="my-4 border-[var(--sf-border-soft)]" />
 
-          <p className="sf-eyebrow mb-2">Operator</p>
+          <p className="sf-eyebrow mb-2">Account</p>
           <Card className="p-3">
             <div className="space-y-2 text-xs">
               <div>
@@ -199,20 +215,27 @@ export default function AppShell({
 
           <hr className="my-4 border-[var(--sf-border-soft)]" />
 
-          <p className="sf-eyebrow">Event stream</p>
-          <p className="sf-muted mt-1 text-[11px]">Latest agent activity.</p>
+          <p className="sf-eyebrow">Recent activity</p>
+          <p className="sf-muted mt-1 text-[11px]">Latest updates from your plan.</p>
         </div>
 
         <div className="sf-scroll mt-2 min-h-[12rem] flex-1 space-y-1.5 pr-1">
           {logEntries.length === 0 && (
-            <p className="sf-muted text-xs">No agent activity logged yet.</p>
+            <p className="sf-muted text-xs">No activity logged yet.</p>
           )}
           {logEntries.map((entry, idx) => (
-            <Card key={`${entry.timestamp}-${idx}`} className="p-2.5">
+            <Card
+              key={
+                entry.timestamp
+                  ? `${entry.timestamp}-${entry.agent}-${entry.action}`
+                  : `${entry.agent}-${entry.action}-${idx}`
+              }
+              className="p-2.5"
+            >
               <div className="flex items-center justify-between gap-2">
-                <code className="sf-mono text-[10px] font-semibold text-[var(--sf-accent)]">
-                  {entry.agent}
-                </code>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--sf-accent)]">
+                  {LOG_LABELS[entry.agent] ?? entry.agent.replaceAll("_", " ")}
+                </span>
                 <span className="sf-mono text-[9px] text-[var(--sf-muted)]">
                   {entry.timestamp ? entry.timestamp.slice(0, 19).replace("T", " ") : ""}
                 </span>
@@ -234,23 +257,11 @@ export default function AppShell({
         <div className="mx-auto w-full max-w-[1500px]">
           <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--sf-border-soft)] pb-4">
             <div>
-              <p className="sf-eyebrow">Workspace / SkillForce</p>
-              <h1>Career Accelerator</h1>
-              <p className="sf-muted">See where you stand and what to learn next.</p>
+              <p className="sf-eyebrow">SkillForce</p>
+              <h1>Your career workspace</h1>
+              <p className="sf-muted">Review your profile, gaps, and plan.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Pill>
-                <span className="sf-status-dot text-[var(--sf-success)]" /> Live
-              </Pill>
-              <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
-              <button
-                className="sf-btn px-3 py-1.5 text-xs"
-                onClick={() => void onLogout()}
-                aria-label="Log out of SkillForce"
-              >
-                Log out
-              </button>
-            </div>
+            <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
           </header>
 
           {notice && (
@@ -296,7 +307,6 @@ export default function AppShell({
               {tab === "Assessment" && (
                 <AssessmentTab
                   state={state}
-                  explanation={view.latest_explanation}
                   onDone={(resp) => {
                     applyMutation(resp);
                     setNotice(null);

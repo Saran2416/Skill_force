@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 /** Styled native select. `value` of "" renders the placeholder option. */
 export function Select({
@@ -34,33 +34,44 @@ export function Select({
 }
 
 /**
- * Chip-style multiselect: selected values render as removable pills, options
- * live in a dropdown panel (with an optional search box for long lists).
+ * Chip-style multiselect: selected values render as removable pills, and the
+ * available options live in a searchable dropdown panel.
  */
 export function MultiSelect({
   values,
   onChange,
   options,
   placeholder,
+  ariaLabel,
   searchable = false,
 }: {
   values: string[];
   onChange: (values: string[]) => void;
   options: string[];
   placeholder?: string;
+  ariaLabel?: string;
   searchable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const label = ariaLabel ?? placeholder ?? "Select options";
 
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [open]);
 
   const lower = query.trim().toLowerCase();
@@ -74,49 +85,52 @@ export function MultiSelect({
 
   return (
     <div ref={rootRef} className="relative">
-      <div
-        className="sf-input flex min-h-[42px] cursor-pointer flex-wrap items-center gap-1.5"
-        onClick={() => setOpen((o) => !o)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setOpen((o) => !o);
-          }
-        }}
-      >
-        {values.length === 0 && (
-          <span className="text-[var(--sf-muted)]">{placeholder ?? "Select…"}</span>
-        )}
-        {values.map((v) => (
-          <span key={v} className="sf-pill flex items-center gap-1">
-            {v}
-            <button
-              type="button"
-              aria-label={`Remove ${v}`}
-              className="font-bold hover:text-[var(--sf-danger)]"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggle(v);
-              }}
-            >
-              ×
-            </button>
-          </span>
-        ))}
+      <div className="sf-input flex min-h-[42px] items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+          {values.length === 0 && (
+            <span className="text-[var(--sf-muted)]">{placeholder ?? "Select"}</span>
+          )}
+          {values.map((v) => (
+            <span key={v} className="sf-pill flex items-center gap-1">
+              {v}
+              <button
+                type="button"
+                aria-label={`Remove ${v}`}
+                className="font-bold hover:text-[var(--sf-danger)]"
+                onClick={() => toggle(v)}
+              >
+                x
+              </button>
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-[var(--sf-accent)]"
+          aria-label={label}
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "Close" : "Choose"}
+        </button>
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-xl border border-[var(--sf-border)] bg-[var(--sf-surface-strong)] p-2 shadow-lg">
+        <div
+          id={listId}
+          role="group"
+          aria-label={label}
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-xl border border-[var(--sf-border)] bg-[var(--sf-surface-strong)] p-2 shadow-lg"
+        >
           {searchable && (
             <input
               className="sf-input mb-2"
-              placeholder="Search…"
+              placeholder="Search"
+              aria-label={`Search ${label}`}
               value={query}
               autoFocus
               onChange={(e) => setQuery(e.target.value)}
-              onClick={(e) => e.stopPropagation()}
             />
           )}
           {visible.length === 0 && (
@@ -142,10 +156,17 @@ export function MultiSelect({
 }
 
 /** Horizontal progress bar for skill levels and roadmap completion. */
-export function ProgressBar({ value }: { value: number }) {
+export function ProgressBar({ value, label }: { value: number; label?: string }) {
   const pct = Math.min(100, Math.max(0, value));
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--sf-border)]">
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(pct)}
+      className="h-2 w-full overflow-hidden rounded-full bg-[var(--sf-border)]"
+    >
       <div
         className="h-full rounded-full bg-[var(--sf-accent)] transition-all duration-500"
         style={{ width: `${pct}%` }}

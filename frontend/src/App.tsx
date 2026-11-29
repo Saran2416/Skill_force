@@ -68,7 +68,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <Spinner label="Loading SkillForce…" />
+        <Spinner label="Loading SkillForce..." />
       </div>
     );
   }
@@ -77,18 +77,18 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center px-6">
         <div className="sf-card max-w-lg p-6 text-center">
-          <h2 className="sf-section-title">Cannot reach the SkillForce API</h2>
+          <h2 className="sf-section-title">SkillForce is unavailable</h2>
           <p className="sf-muted mt-2">{fatal}</p>
-          <p className="sf-muted mt-1">
-            Start the backend with <code>uvicorn server.app:app --reload</code>, then refresh.
-          </p>
+          <button className="sf-btn sf-btn-primary mt-4" onClick={() => window.location.reload()}>
+            Try again
+          </button>
         </div>
       </div>
     );
   }
 
   if (!session?.username || !data) {
-    return <AuthPage onAuthed={onAuthed} />;
+    return <AuthPage onAuthed={onAuthed} fixtureMode={session?.fixture_mode ?? false} />;
   }
 
   return <AppShell data={data} onLogout={logout} />;
