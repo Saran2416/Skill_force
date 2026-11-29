@@ -5,19 +5,12 @@ Runs fully offline: fixture mode + mock LLM + a temp SQLite database.
 
 from __future__ import annotations
 
-import os
-import tempfile
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-# Must be set before server.app is imported (FIXTURE_MODE is read at import time).
-os.environ.setdefault("UI_FIXTURE", "1")
-os.environ.setdefault("USE_MOCK_LLM", "1")
-os.environ.pop("SKILLFORCE_AUTH_USER", None)
-
-from server.app import create_app  # noqa: E402
+from server.app import create_app
 
 
 @pytest.fixture()
@@ -126,8 +119,32 @@ def test_profile_save_validation_errors(client: TestClient) -> None:
     assert res.status_code == 400
     res = client.post("/api/profile/save", json=_profile_payload(target_role=""))
     assert res.status_code == 400
-    res = client.post("/api/profile/save", json=_profile_payload(selected_skills=[]))
-    assert res.status_code == 400
+
+
+def test_profile_save_without_skills_builds_roadmap_from_scratch(client: TestClient) -> None:
+    _demo(client)
+    res = client.post(
+        "/api/profile/save",
+        json=_profile_payload(selected_skills=[], custom_skills_text=""),
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["error"] is None
+
+    state = body["state"]
+    assert state["profile"]["skills"] == []
+    assert client.get("/api/state").json()["profile_ready"] is True
+
+    gap = state["gap"]
+    assert gap["match_percent"] == 0.0
+    assert gap["gaps"]
+    assert all(item["current"] == 0 for item in gap["gaps"])
+
+    roadmap = state["roadmap"]
+    assert roadmap["steps"]
+    assert [step["order"] for step in roadmap["steps"]] == list(
+        range(1, len(roadmap["steps"]) + 1)
+    )
 
 
 def test_target_change_replans_but_keeps_levels(client: TestClient) -> None:

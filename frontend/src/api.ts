@@ -8,20 +8,33 @@ export class ApiError extends Error {
   }
 }
 
+function errorMessage(detail: unknown, fallback: string): string {
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.map((item) =>
+      typeof item === "object" && item !== null && "msg" in item
+        ? String((item as { msg: unknown }).msg)
+        : String(item),
+    );
+    if (messages.length > 0) return messages.join("; ");
+  }
+  return fallback;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
       const body = await res.json();
-      message = body.detail ?? message;
+      message = errorMessage(body?.detail, message);
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(res.status, String(message));
+    throw new ApiError(res.status, message);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -34,10 +47,9 @@ export const api = {
       method: "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
-  put: <T>(path: string, body?: unknown) =>
-    request<T>(path, {
-      method: "PUT",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
-  delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
 };
+
+/** Normalize an unknown caught value to a user-facing API error message. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback;
+}

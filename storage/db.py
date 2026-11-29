@@ -2,8 +2,8 @@
 
 One row is stored per ``user_id`` and the full ``AppState`` is serialized with
 ``model_dump_json``. User credentials are stored separately for authentication.
-Connections are short-lived and every call is idempotent, which keeps the module
-safe for Streamlit reruns.
+Connections are short-lived and every call is idempotent, so concurrent API
+requests can safely reuse the module.
 """
 
 from __future__ import annotations

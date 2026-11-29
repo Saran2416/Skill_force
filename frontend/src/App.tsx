@@ -11,9 +11,10 @@ function applyTheme(theme: Theme) {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem("sf_theme") as Theme | null) ?? "Dark",
-  );
+  const [theme, setTheme] = useState<Theme>(() => {
+    const stored = localStorage.getItem("sf_theme");
+    return stored === "Light" || stored === "Dark" ? stored : "Dark";
+  });
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [data, setData] = useState<StateResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,6 +34,7 @@ export default function App() {
       if (e instanceof ApiError && e.status === 401) {
         setSession(null);
         setData(null);
+        setFatal(null);
       } else {
         setFatal(e instanceof Error ? e.message : "Failed to load your session.");
       }
@@ -89,7 +91,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center px-6">
         <div className="sf-card max-w-lg p-6 text-center">
-          <h2 className="text-lg font-bold">Cannot reach the SkillForce API</h2>
+          <h2 className="sf-section-title">Cannot reach the SkillForce API</h2>
           <p className="sf-muted mt-2">{fatal}</p>
           <p className="sf-muted mt-1">
             Start the backend with <code>uvicorn server.app:app --reload</code>, then refresh.
@@ -100,7 +102,7 @@ export default function App() {
   }
 
   if (!session?.username || !data) {
-    return <AuthPage onAuthed={onAuthed} />;
+    return <AuthPage onAuthed={onAuthed} theme={theme} onThemeChange={setTheme} />;
   }
 
   return (
@@ -108,7 +110,6 @@ export default function App() {
       data={data}
       theme={theme}
       onThemeChange={setTheme}
-      onRefresh={refresh}
       onLogout={logout}
     />
   );

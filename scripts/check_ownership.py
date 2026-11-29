@@ -62,14 +62,8 @@ def main() -> int:
         if file_path.startswith("ui/") and agent == "agent8":
             if not file_path.startswith("ui/dashboard/"):
                 continue
-        if file_path == "app.py" and agent != "agent8":
-            violations.append(file_path)
-            continue
         if any(_matches(file_path, rule) for rule in OWNERSHIP[agent]):
             continue
-        if file_path.startswith("ui/") and file_path not in {"ui/dashboard/__init__.py", "ui/dashboard/view.py"} and agent in {"agent8", "agent9"}:
-            if agent == "agent8":
-                continue
         violations.append(file_path)
 
     if violations:

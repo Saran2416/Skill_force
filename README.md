@@ -86,12 +86,12 @@ cd frontend && npm run build && cd ..
 python -m uvicorn server.app:app --port 8000
 ```
 
-Open <http://localhost:8000>. FastAPI serves `frontend/dist` with SPA fallback, so no second process is needed.
+Open <http://localhost:8000>. FastAPI serves `frontend/dist` with SPA fallback, so no second process is needed. Offline mock mode is the default; no API keys are required unless you explicitly set `USE_MOCK_LLM=0`.
 
 ### Application workflow
 
 1. **Sign in or create an account** on the authentication screen.
-2. **Complete your profile** (name, skills, certifications/projects as needed, and target role/company).
+2. **Complete your profile** (name and target role/company; skills, certifications, and projects are optional). Leaving skills empty builds the roadmap from scratch.
 3. **Save the profile** to generate a personalized roadmap, including role requirements, skill-gap analysis, recommendations, and next learning steps.
 4. Continue using the app to track progress, take assessments, and adapt the roadmap.
 
@@ -106,6 +106,7 @@ The React app talks to a JSON API under `/api` (interactive docs at `/docs` when
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| GET | `/api/health` | Service health check |
 | GET | `/api/auth/session` | Current session (username or null) |
 | POST | `/api/auth/login` `/signup` `/demo` | Authentication (session cookie) |
 | POST | `/api/auth/logout` | Clear the session |
@@ -127,7 +128,7 @@ The React app talks to a JSON API under `/api` (interactive docs at `/docs` when
 
 ## Configure a live LLM (optional)
 
-Set `USE_MOCK_LLM=0` and configure:
+Mock mode is used by default. To call a live provider instead, set `USE_MOCK_LLM=0` and configure:
 
 - `LLM_PROVIDER`: `anthropic` or `openai`
 - `LLM_MODEL`: a model name supported by the selected provider
@@ -141,7 +142,7 @@ export ANTHROPIC_API_KEY="<your-api-key>"
 python -m uvicorn server.app:app --port 8000
 ```
 
-Do not commit API keys. `.env.example` lists the supported variables; the application reads them from the process environment.
+Do not commit API keys. `.env.example` lists the supported variables; the application reads them from the process environment. Tests use offline mock/fixture mode by default.
 
 ## Deploy on Vercel
 
@@ -194,6 +195,6 @@ cd frontend && npm run build
 | `frontend/` and `server/` | Agent 8 |
 | `ui/dashboard/` | Agent 9 |
 | `NOTES.md` | All agents |
-| `contracts/`, `requirements.txt`, `scripts/` | Lead |
+| Shared paths (`contracts/`, `requirements.txt`, `scripts/`) | Lead (fallback owner) |
 
 When contributing, stay within your owned paths, add tests alongside your component, and do not rename public functions. Coordinate shared-file changes with the project lead and document them in `NOTES.md`. Push only your own branch; do not push `main` or force-push.

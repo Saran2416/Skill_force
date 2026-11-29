@@ -1,7 +1,7 @@
 """The set of skill names the dashboard treats as programming languages.
 
 Kept deliberately small and dependency-free so it can be imported by pure
-logic and unit tests without pulling in Streamlit.
+logic and unit tests.
 """
 
 from __future__ import annotations

@@ -1,20 +1,23 @@
 import { useState } from "react";
-import { api, ApiError } from "../api";
-import { Alert, Card, Pill } from "../components/ui";
-
-interface SessionResponse {
-  username: string | null;
-  fixture_mode: boolean;
-}
+import { api, apiErrorMessage } from "../api";
+import type { SessionResponse, Theme } from "../types";
+import { Alert, Card, Pill, ThemeToggle } from "../components/ui";
 
 /**
  * Authentication screen: sign in, create account, and (in fixture mode)
- * one-click demo access. Mirrors _render_auth() from the old app.py.
+ * one-click demo access.
  */
-export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) => void }) {
+export default function AuthPage({
+  onAuthed,
+  theme,
+  onThemeChange,
+}: {
+  onAuthed: (s: SessionResponse) => void;
+  theme: Theme;
+  onThemeChange: (theme: Theme) => void;
+}) {
   const [tab, setTab] = useState<"login" | "signup">("login");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [loginUser, setLoginUser] = useState("");
@@ -27,12 +30,11 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
   async function finish(fn: () => Promise<SessionResponse>) {
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       const session = await fn();
       onAuthed(session);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+      setError(apiErrorMessage(e, "Something went wrong. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -72,25 +74,34 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
     );
   };
 
-  const demo = () => finish(() => api.post<SessionResponse>("/auth/demo"));
+  const demo = () => void finish(() => api.post<SessionResponse>("/auth/demo"));
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
-      <h1>SkillForce: Career Accelerator</h1>
-      <p className="sf-muted mt-1">
-        Sign in or create an account to build your personalized career roadmap.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-5">
+        <div>
+          <h1 className="mb-1">
+            SkillForce: <span className="text-[var(--sf-accent)]">Career Accelerator</span>
+          </h1>
+          <p className="sf-muted">
+            Sign in or create an account to build your personalized career roadmap.
+          </p>
+        </div>
+        <div className="shrink-0">
+          <ThemeToggle theme={theme} onChange={onThemeChange} />
+        </div>
+      </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.15fr_1fr]">
         <div className="space-y-6">
           <Card className="p-6">
-            <h2 className="text-lg font-bold">Welcome to SkillForce</h2>
+            <h2 className="sf-section-title">Welcome to SkillForce</h2>
             <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed">
               <li>
                 <strong>Create your account</strong> and sign in securely.
               </li>
               <li>
-                <strong>Complete your profile</strong> with skills, experience, and target role.
+                <strong>Complete your profile</strong> with your target role; skills are optional.
               </li>
               <li>
                 <strong>Generate your personalized roadmap</strong> and track progress with
@@ -111,7 +122,7 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
             </p>
             <button
               className="sf-btn mt-3 w-full"
-              onClick={demo}
+              onClick={() => void demo()}
               disabled={busy}
               data-testid="demo-login"
             >
@@ -142,7 +153,6 @@ export default function AuthPage({ onAuthed }: { onAuthed: (s: SessionResponse) 
 
           <div className="mt-5 space-y-4">
             {error && <Alert kind="error">{error}</Alert>}
-            {notice && <Alert kind="success">{notice}</Alert>}
 
             {tab === "login" ? (
               <form

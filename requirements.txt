@@ -2,6 +2,5 @@ fastapi
 uvicorn
 pydantic>=2
 pytest
-python-dotenv
 anthropic
 openai

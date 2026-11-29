@@ -66,7 +66,11 @@ current location.
 
 ## Agent 7: Mentor
 
-## Agent 8: UI
+## Agent 8: UI (historical Streamlit implementation)
+
+The notes in this section describe the original Streamlit frontend, which was later
+replaced by the React frontend described in the migration section below. The file
+references are retained for history only and no longer exist in the repository.
 
 - Implemented Streamlit frontend application in `app.py` and modular tabs in `ui/tab_*.py`, with Dashboard placed first:
   0. **Dashboard** (`ui/tab_dashboard.py`): renders `render_dashboard(state)` from `ui.dashboard`.
@@ -80,7 +84,10 @@ current location.
 - State & events (`ui/events.py`): state persisted to SQLite with `storage.db.save_state` on every event; supports `UI_FIXTURE=1` fixture execution for unmerged agents (company_intel, planner, mentor).
 - Automated tests in `ui/test_smoke.py`: 11 tests using `streamlit.testing.v1.AppTest` verifying clean startup, all 7 tabs, sidebar logs, profile save, score simulation, and mentor chat.
 
-## Agent 9: Dashboard
+## Agent 9: Dashboard (historical Streamlit view)
+
+The original view layer was removed during the migration; only the pure read models
+in `ui/dashboard/logic.py` and `ui/dashboard/languages.py` remain in use.
 
 Implemented `render_dashboard(state)` in `ui/dashboard/view.py` with pure logic split into
 `ui/dashboard/logic.py` and the language set in `ui/dashboard/languages.py`. Imports are limited to

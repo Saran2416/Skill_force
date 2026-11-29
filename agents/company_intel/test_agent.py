@@ -13,8 +13,6 @@ from contracts.schemas import (
     Skill,
     UserProfile,
 )
-from data.loader import get_company_override, get_role
-
 
 # ---------------------------------------------------------------------------
 # Unit tests with monkeypatched fake data

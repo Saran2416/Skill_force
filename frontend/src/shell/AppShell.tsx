@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AppState, MutationResponse, StateResponse, Theme } from "../types";
-import { Alert, Card, Metric, Pill } from "../components/ui";
-import { Select } from "../components/inputs";
+import { Alert, Card, Metric, Pill, ThemeToggle } from "../components/ui";
 import DashboardTab from "../tabs/DashboardTab";
 import ProfileTab from "../tabs/ProfileTab";
 import RequirementsTab from "../tabs/RequirementsTab";
@@ -23,9 +22,7 @@ type Tab = (typeof TABS)[number];
 
 function isProfileComplete(state: AppState): boolean {
   const p = state.profile;
-  return Boolean(
-    (p.target_role ?? "").trim() && (p.name ?? "").trim() && p.skills.length,
-  );
+  return Boolean((p.target_role ?? "").trim() && (p.name ?? "").trim());
 }
 
 export default function AppShell({
@@ -37,7 +34,6 @@ export default function AppShell({
   data: StateResponse;
   theme: Theme;
   onThemeChange: (t: Theme) => void;
-  onRefresh: () => Promise<void>;
   onLogout: () => Promise<void>;
 }) {
   const [view, setView] = useState<StateResponse>(data);
@@ -52,12 +48,12 @@ export default function AppShell({
 
   // After any mutation, merge the server's new state into the local view.
   const applyMutation = (resp: MutationResponse) => {
-    setView({
-      ...view,
+    setView((prev) => ({
+      ...prev,
       state: resp.state,
       latest_explanation: resp.latest_explanation,
       profile_ready: isProfileComplete(resp.state),
-    });
+    }));
     if (resp.error) {
       setError(resp.error);
       setNotice(null);
@@ -66,9 +62,17 @@ export default function AppShell({
     }
   };
 
-  const clearFlash = () => {
+  const clearFlash = useCallback(() => {
     setNotice(null);
     setError(null);
+  }, []);
+
+  const onProfileSaved = (resp: MutationResponse, goToDashboard = false) => {
+    applyMutation(resp);
+    if (!resp.error) {
+      setNotice("Profile saved successfully. Your personalized roadmap is ready.");
+      if (goToDashboard && isProfileComplete(resp.state)) setTab("Dashboard");
+    }
   };
 
   const profile = state.profile;
@@ -81,55 +85,53 @@ export default function AppShell({
   return (
     <div className="flex min-h-screen">
       {/* ------------------------------------------------ sidebar */}
-      <aside className="sticky top-0 flex h-screen w-72 shrink-0 flex-col overflow-y-auto border-r border-[var(--sf-border)] bg-[linear-gradient(180deg,var(--sf-bg-2)_0%,var(--sf-bg)_100%)] px-4 py-5">
-        <h1 className="text-xl">🧭 SkillForce</h1>
-        <p className="sf-muted mb-4">Agentic Career Acceleration &amp; Upskilling Platform</p>
+      <aside className="sf-scroll sticky top-0 h-screen w-72 shrink-0 overflow-y-auto overscroll-contain border-r border-[var(--sf-border)] bg-[var(--sf-bg-2)] px-4 py-5">
+        <div className="shrink-0">
+          <h1 className="sf-brand">SkillForce</h1>
+          <p className="sf-muted mb-4">Agentic Career Acceleration &amp; Upskilling Platform</p>
 
-        <label className="sf-label">Appearance</label>
-        <Select
-          value={theme}
-          onChange={(v) => onThemeChange(v as Theme)}
-          options={["Dark", "Light"]}
-          ariaLabel="Appearance"
-        />
+          <div className="mt-1">
+            <ThemeToggle theme={theme} onChange={onThemeChange} />
+          </div>
 
-        <div className="mt-4">
-          <Pill>{modeLabel}</Pill>
+          <div className="mt-4">
+            <Pill>{modeLabel}</Pill>
+          </div>
+
+          <Card className="mt-4 p-4">
+            <div className="text-sm">
+              <div className="font-semibold">Learner</div>
+              <div className="mb-2 text-[var(--sf-text)]">{profile.name || view.username}</div>
+              <div className="font-semibold">Account</div>
+              <div className="mb-2 break-all">{view.username}</div>
+              <div className="font-semibold">Target</div>
+              <div className="break-words">
+                {targetRole} · {targetCompany}
+              </div>
+            </div>
+            {state.gap && (
+              <div className="mt-3">
+                <Metric
+                  label="Readiness"
+                  value={`${Number(state.gap.match_percent).toLocaleString()}%`}
+                />
+              </div>
+            )}
+          </Card>
+
+          {!view.fixture_mode && (
+            <button className="sf-btn mt-4 w-full" onClick={() => void onLogout()}>
+              Log out
+            </button>
+          )}
+
+          <hr className="my-4 border-[var(--sf-border)]" />
+
+          <h2 className="sf-subsection-title">Agent Activity Log</h2>
+          <p className="sf-muted mb-2">Real-time audit log of agent operations (newest first).</p>
         </div>
 
-        <Card className="mt-4 p-4">
-          <div className="text-sm">
-            <div className="font-semibold">Learner</div>
-            <div className="mb-2 text-[var(--sf-text)]">{profile.name || view.username}</div>
-            <div className="font-semibold">Account</div>
-            <div className="mb-2 break-all">{view.username}</div>
-            <div className="font-semibold">Target</div>
-            <div className="break-words">
-              {targetRole} · {targetCompany}
-            </div>
-          </div>
-          {state.gap && (
-            <div className="mt-3">
-              <Metric
-                label="Readiness"
-                value={`${Number(state.gap.match_percent).toLocaleString()}%`}
-              />
-            </div>
-          )}
-        </Card>
-
-        {!view.fixture_mode && (
-          <button className="sf-btn mt-4 w-full" onClick={() => void onLogout()}>
-            Log out
-          </button>
-        )}
-
-        <hr className="my-4 border-[var(--sf-border)]" />
-
-        <h2 className="text-base">📋 Agent Activity Log</h2>
-        <p className="sf-muted mb-2">Real-time audit log of agent operations (newest first).</p>
-
-        <div className="sf-scroll flex-1 space-y-2 overflow-y-auto pr-1">
+        <div className="sf-scroll mt-2 min-h-[14rem] space-y-2 pr-1">
           {logEntries.length === 0 && (
             <p className="sf-muted">No agent activity logged yet.</p>
           )}
@@ -152,107 +154,100 @@ export default function AppShell({
       </aside>
 
       {/* ------------------------------------------------ main */}
-      <main className="min-w-0 flex-1 px-8 py-6">
-        <h1>SkillForce: Career Accelerator</h1>
-        <p className="sf-muted mb-5">
-          Analyze your profile, close skill gaps, and adapt your roadmap with confidence.
-        </p>
+      <main className="min-w-0 flex-1 px-6 py-8 lg:px-10">
+        <div className="mx-auto w-full max-w-[1440px]">
+          <h1 className="mb-1">SkillForce: Career Accelerator</h1>
+          <p className="sf-muted mb-7">
+            Analyze your profile, close skill gaps, and adapt your roadmap with confidence.
+          </p>
 
-        {notice && (
-          <div className="mb-4">
-            <Alert kind="success">{notice}</Alert>
-          </div>
-        )}
-        {error && (
-          <div className="mb-4">
-            <Alert kind="error">{error}</Alert>
-          </div>
-        )}
-
-        {!profileReady ? (
-          <>
-            <Alert kind="info">
-              Complete your profile first to unlock your personalized dashboard, requirements,
-              gap analysis, and roadmap. Add your name, skills, and target role, then click{" "}
-              <strong>Save Profile</strong>.
-            </Alert>
-            <div className="mt-5">
-              <ProfileTab
-                state={state}
-                userId={view.username}
-                onDone={(resp) => {
-                  applyMutation(resp);
-                  setNotice("Profile saved successfully. Your personalized roadmap is ready.");
-                  if (isProfileComplete(resp.state)) setTab("Dashboard");
-                }}
-                clearFlash={clearFlash}
-              />
+          {notice && (
+            <div className="mb-4">
+              <Alert kind="success">{notice}</Alert>
             </div>
-          </>
-        ) : (
-          <>
-            <nav className="flex gap-2 border-b border-[var(--sf-border)] pb-1">
-              {TABS.map((t) => (
-                <button
-                  key={t}
-                  onClick={() => {
-                    setTab(t);
-                    clearFlash();
-                  }}
-                  className={`rounded-t-lg px-4 py-2.5 text-sm font-semibold transition ${
-                    tab === t
-                      ? "border-b-2 border-[var(--sf-tab-active)] text-[var(--sf-tab-active)]"
-                      : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </nav>
+          )}
+          {error && (
+            <div className="mb-4">
+              <Alert kind="error">{error}</Alert>
+            </div>
+          )}
 
-            <div className="mt-5">
-              {tab === "Dashboard" && <DashboardTab state={state} />}
-              {tab === "Profile" && (
+          {!profileReady ? (
+            <>
+              <Alert kind="info">
+                Complete your profile first to unlock your personalized dashboard, requirements,
+                gap analysis, and roadmap. Add your name and target role (skills are optional), then
+                click <strong>Save Profile</strong>.
+              </Alert>
+              <div className="mt-6">
                 <ProfileTab
                   state={state}
                   userId={view.username}
-                  onDone={(resp) => {
-                    applyMutation(resp);
-                    setNotice(
-                      "Profile saved successfully. Your personalized roadmap is ready.",
-                    );
-                  }}
+                  onDone={(resp) => onProfileSaved(resp, true)}
                   clearFlash={clearFlash}
                 />
-              )}
-              {tab === "Requirements" && <RequirementsTab state={state} />}
-              {tab === "Gap" && <GapTab state={state} />}
-              {tab === "Roadmap" && <RoadmapTab state={state} />}
-              {tab === "Assessment" && (
-                <AssessmentTab
-                  state={state}
-                  explanation={view.latest_explanation}
-                  onDone={(resp) => {
-                    applyMutation(resp);
-                    setNotice(null);
-                  }}
-                  clearFlash={clearFlash}
-                />
-              )}
-              {tab === "Mentor" && (
-                <MentorTab
-                  state={state}
-                  explanation={view.latest_explanation}
-                  onDone={(resp) => {
-                    applyMutation(resp);
-                    setNotice(null);
-                  }}
-                  clearFlash={clearFlash}
-                />
-              )}
-            </div>
-          </>
-        )}
+              </div>
+            </>
+          ) : (
+            <>
+              <nav className="flex flex-wrap gap-2 border-b border-[var(--sf-border)] pb-2">
+                {TABS.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => {
+                      setTab(t);
+                      clearFlash();
+                    }}
+                    className={`rounded-t-lg px-4 py-2.5 text-sm font-semibold transition ${
+                      tab === t
+                        ? "border-b-2 border-[var(--sf-tab-active)] text-[var(--sf-tab-active)]"
+                        : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </nav>
+
+              <div className="mt-6">
+                {tab === "Dashboard" && <DashboardTab state={state} />}
+                {tab === "Profile" && (
+                  <ProfileTab
+                    state={state}
+                    userId={view.username}
+                    onDone={(resp) => onProfileSaved(resp)}
+                    clearFlash={clearFlash}
+                  />
+                )}
+                {tab === "Requirements" && <RequirementsTab state={state} />}
+                {tab === "Gap" && <GapTab state={state} />}
+                {tab === "Roadmap" && <RoadmapTab state={state} />}
+                {tab === "Assessment" && (
+                  <AssessmentTab
+                    state={state}
+                    explanation={view.latest_explanation}
+                    onDone={(resp) => {
+                      applyMutation(resp);
+                      setNotice(null);
+                    }}
+                    clearFlash={clearFlash}
+                  />
+                )}
+                {tab === "Mentor" && (
+                  <MentorTab
+                    state={state}
+                    explanation={view.latest_explanation}
+                    onDone={(resp) => {
+                      applyMutation(resp);
+                      setNotice(null);
+                    }}
+                    clearFlash={clearFlash}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </main>
     </div>
   );

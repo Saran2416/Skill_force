@@ -14,12 +14,9 @@ from contracts.schemas import (
 from agents.planner.agent import build_roadmap
 from agents.planner.prereqs import (
     PREREQUISITES,
-    canonical_skill_name,
-    get_prerequisites,
     has_cycle,
     topological_sort_skills,
 )
-from agents.planner.prompts import SYSTEM_PROMPT, StepPlan, get_mock_step_plan
 import data.loader
 
 

@@ -1,4 +1,4 @@
-"""Unit tests for the pure dashboard logic (no Streamlit involved)."""
+"""Unit tests for the pure dashboard logic."""
 
 from __future__ import annotations
 

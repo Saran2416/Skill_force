@@ -1,5 +1,4 @@
-"""Pure, Streamlit-free dashboard read models (consumed by the React frontend
-via the API in ``server/app.py``)."""
+"""Pure dashboard read models consumed by the API in ``server/app.py``."""
 
 from .logic import (
     advantages,

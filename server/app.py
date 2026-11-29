@@ -1,8 +1,7 @@
 """SkillForce REST API (FastAPI).
 
-Replaces the Streamlit frontend (``app.py`` + ``ui/tab_*.py``) with a JSON API
-consumed by the React app in ``frontend/``. All business logic is reused from
-the existing modules:
+Serves the React app in ``frontend/`` and exposes a JSON API backed by the
+existing project modules:
 
 - ``storage.db``        — auth + AppState persistence (SQLite)
 - ``server.events``     — event dispatch through the mentor orchestrator
@@ -42,14 +41,20 @@ from ui.dashboard.logic import (
 )
 
 from .events import dispatch_event
-from .profile import KNOWN_CERTS, KNOWN_SKILLS, is_fresh_profile, parse_list_input, parse_skills_input, profile_complete
+from .profile import (
+    KNOWN_CERTS,
+    KNOWN_SKILLS,
+    parse_list_input,
+    parse_skills_input,
+    profile_complete,
+)
 
 COOKIE_NAME = "skillforce_session"
 FIXTURE_MODE = os.environ.get("UI_FIXTURE", "1") == "1"
 
-# Opaque session token -> username (single-process server, like st.session_state).
+# Opaque session token -> username for this single-process server.
 _sessions: dict[str, str] = {}
-# Username -> latest explain_changes() output (was st.session_state["latest_explanation"]).
+# Username -> latest explain_changes() output.
 _explanations: dict[str, str] = {}
 
 
@@ -105,6 +110,14 @@ def _start_session(response: Response, username: str) -> str:
     return token
 
 
+def _sample_demo_state() -> AppState:
+    """Return a fresh copy of the sample state for the fixture demo user."""
+    state = copy.deepcopy(SAMPLE_STATE)
+    if not (state.profile.name or "").strip():
+        state.profile.name = "Demo User"
+    return state
+
+
 def _load_state(user_id: str) -> AppState:
     """Load persisted state; the fixture demo user starts from the sample state."""
     if FIXTURE_MODE and user_id == "demo":
@@ -113,9 +126,7 @@ def _load_state(user_id: str) -> AppState:
         except ValueError:
             state = None
         if state is None or not state.profile.skills:
-            state = copy.deepcopy(SAMPLE_STATE)
-            if not (state.profile.name or "").strip():
-                state.profile.name = "Demo User"
+            state = _sample_demo_state()
             save_state(user_id, state)
         return state
     state = load_state(user_id)
@@ -273,10 +284,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="Demo access is disabled.")
         _ensure_demo_user()
         # A fresh demo session always starts from the sample fixture state.
-        state = copy.deepcopy(SAMPLE_STATE)
-        if not (state.profile.name or "").strip():
-            state.profile.name = "Demo User"
-        save_state("demo", state)
+        save_state("demo", _sample_demo_state())
         _start_session(response, "demo")
         return SessionResponse(username="demo", fixture_mode=FIXTURE_MODE)
 
@@ -362,11 +370,8 @@ def create_app() -> FastAPI:
                 status_code=400,
                 detail="Please select a target role to generate your personalized roadmap.",
             )
-        if not merged_skills:
-            raise HTTPException(
-                status_code=400,
-                detail="Please select or add at least one skill so we can personalize your roadmap.",
-            )
+        # An empty skill list is valid: the agents build a roadmap from scratch
+        # using all target-role requirements and their prerequisites.
 
         old_role = state.profile.target_role
         old_company = state.profile.target_company

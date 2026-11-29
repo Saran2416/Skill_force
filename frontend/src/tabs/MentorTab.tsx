@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, ApiError } from "../api";
+import { api, apiErrorMessage } from "../api";
 import type { AppState, ChatResponse } from "../types";
 import { Alert, Card } from "../components/ui";
 
@@ -80,7 +80,7 @@ export default function MentorTab({ state, explanation, onDone, clearFlash }: Pr
       onDone(resp);
       if (resp.error) setError(resp.error);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Failed to communicate with mentor.");
+      setError(apiErrorMessage(e, "Failed to communicate with mentor."));
     } finally {
       setBusy(false);
     }
@@ -89,14 +89,14 @@ export default function MentorTab({ state, explanation, onDone, clearFlash }: Pr
   return (
     <div className="sf-animate max-w-4xl space-y-5">
       <div>
-        <h2 className="text-xl">SkillForce Career Mentor</h2>
+        <h2 className="sf-page-title">SkillForce Career Mentor</h2>
         <p className="sf-muted">
           Get guidance tailored to your profile, target role, and latest progress.
         </p>
       </div>
 
       <div>
-        <h3 className="text-base">💡 Latest System &amp; Progress Explanation</h3>
+        <h3 className="sf-subsection-title">Latest System &amp; Progress Explanation</h3>
         <Card className="mt-2 p-4 text-sm leading-relaxed">
           {explanation || "Save your profile or complete an assessment to see plan changes here."}
         </Card>
@@ -105,7 +105,7 @@ export default function MentorTab({ state, explanation, onDone, clearFlash }: Pr
       <hr className="border-[var(--sf-border)]" />
 
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base">💬 Chat with Mentor</h3>
+        <h3 className="sf-subsection-title">Chat with Mentor</h3>
         <button
           className="sf-btn px-3 py-1.5 text-xs"
           onClick={() => {

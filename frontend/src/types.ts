@@ -131,11 +131,6 @@ export interface RadarData {
   required: number[];
 }
 
-/** Shape returned by agents.mentor.explain_changes progress summary. */
-export interface ProgressSummary {
-  [key: string]: unknown;
-}
-
 /* ---------------------------------------------------------------------------
    API response envelopes (server/app.py)
    --------------------------------------------------------------------------- */

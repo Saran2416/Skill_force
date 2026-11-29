@@ -1,8 +1,4 @@
-"""Event dispatch: run UI events through the mentor orchestrator and persist.
-
-Moved from ``ui/events.py`` (which was Streamlit-only) when the frontend
-migrated to React. The behaviour is unchanged.
-"""
+"""Event dispatch: run UI events through the mentor orchestrator and persist."""
 
 from __future__ import annotations
 

@@ -5,8 +5,7 @@ Provides curated and AI-estimated role requirements and tailored career recommen
 
 from __future__ import annotations
 
-import copy
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -15,7 +14,6 @@ from contracts.schemas import Recommendation, RoleRequirement, RoleRequirements,
 from data.loader import get_company_override, get_role
 
 from .prompts import (
-    GUARDRAILS,
     RECOMMENDATIONS_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
     build_recommendations_prompt,
@@ -293,9 +291,6 @@ def get_requirements(role: str, company: str | None) -> RoleRequirements:
         mock=mock_estimate,
     )
 
-    if not isinstance(estimated, RoleRequirements):
-        estimated = RoleRequirements.model_validate(estimated)
-
     merged_reqs, merged_tools, merged_certs, merged_interview = _merge_estimated_data(
         base_requirements=base_reqs,
         base_tools=base_tools,
@@ -543,7 +538,6 @@ def _build_mock_recommendations(
 
 def _filter_and_validate_recommendations(
     raw_recommendations: list[Recommendation],
-    req: RoleRequirements,
     profile: UserProfile,
     fallback_recs: list[Recommendation],
 ) -> list[Recommendation]:
@@ -641,12 +635,8 @@ def get_recommendations(
         mock=RecommendationsResponse(recommendations=mock_recs),
     )
 
-    if not isinstance(response, RecommendationsResponse):
-        response = RecommendationsResponse.model_validate(response)
-
     return _filter_and_validate_recommendations(
         raw_recommendations=response.recommendations,
-        req=req,
         profile=profile,
         fallback_recs=mock_recs,
     )

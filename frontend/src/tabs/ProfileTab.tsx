@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../api";
+import { api, apiErrorMessage } from "../api";
 import type { AppState, MetaResponse, MutationResponse } from "../types";
 import { Alert, Card } from "../components/ui";
 import { MultiSelect, Select } from "../components/inputs";
@@ -99,14 +99,14 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
       })
       .catch((e) => {
         if (!cancelled) {
-          setLocalError(e instanceof ApiError ? e.message : "Failed to load options.");
+          setLocalError(apiErrorMessage(e, "Failed to load options."));
           setHydrated(true);
         }
       });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Hydrate once; subsequent edits are local until the user saves the form.
   }, []);
 
   if (!meta || !hydrated) {
@@ -132,10 +132,6 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
       name: skillName,
       level: skillLevels[skillName.trim().toLowerCase()] ?? 3,
     }));
-    if (payloadSkills.length === 0 && !customSkills.trim()) {
-      setLocalError("Please select or add at least one skill so we can personalize your roadmap.");
-      return;
-    }
 
     setSaving(true);
     try {
@@ -151,7 +147,7 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
       });
       onDone(resp);
     } catch (e) {
-      setLocalError(e instanceof ApiError ? e.message : "Failed to save profile.");
+      setLocalError(apiErrorMessage(e, "Failed to save profile."));
     } finally {
       setSaving(false);
     }
@@ -160,7 +156,7 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
   return (
     <div className="sf-animate max-w-5xl space-y-5">
       <div>
-        <h2 className="text-xl">Learner Profile</h2>
+        <h2 className="sf-page-title">Learner Profile</h2>
         <p className="sf-muted">
           Fill in your details to generate a personalized roadmap tailored to your goals.
         </p>
@@ -169,7 +165,7 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
       {localError && <Alert kind="error">{localError}</Alert>}
 
       <Card className="p-5">
-        <h3 className="text-base font-bold">Personal Details</h3>
+        <h3 className="sf-subsection-title">Personal Details</h3>
         <div className="mt-3">
           <label className="sf-label">Full Name</label>
           <input
@@ -182,10 +178,10 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
       </Card>
 
       <Card className="p-5">
-        <h3 className="text-base font-bold">Skills &amp; Experience</h3>
+        <h3 className="sf-subsection-title">Skills &amp; Experience</h3>
         <p className="sf-muted mt-1 text-sm">
           Select skills and proficiency levels from the dictionary, and add any custom skills if
-          needed.
+          needed. Leave this section empty to build a roadmap from scratch.
         </p>
 
         <div className="mt-4">
@@ -274,7 +270,7 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
       </Card>
 
       <Card className="p-5">
-        <h3 className="text-base font-bold">Career Target</h3>
+        <h3 className="sf-subsection-title">Career Target</h3>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div>
             <label className="sf-label">Target Role</label>
@@ -312,8 +308,8 @@ export default function ProfileTab({ state, userId, onDone, clearFlash }: Props)
           </div>
         </div>
         {!role && (
-          <p className="mt-3 text-sm font-medium text-amber-500">
-            ⚠ Select a target role to generate your personalized roadmap.
+          <p className="mt-3 text-sm font-medium text-[var(--sf-danger)]">
+            Select a target role to generate your personalized roadmap.
           </p>
         )}
       </Card>

@@ -19,6 +19,13 @@ def test_call_llm_mock_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result == Skill(**mock)
 
 
+def test_call_llm_defaults_to_mock_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("USE_MOCK_LLM", raising=False)
+    mock = {"name": "SQL", "level": 4, "source": "assessment"}
+    result = call_llm("system", "user", Skill, mock=mock)
+    assert result == Skill(**mock)
+
+
 def test_skill_level_rejects_invalid_values() -> None:
     with pytest.raises(ValidationError):
         Skill(name="Python", level=6, source="user")

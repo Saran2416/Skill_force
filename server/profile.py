@@ -1,9 +1,4 @@
-"""Profile parsing helpers and dictionaries for the Profile form.
-
-Streamlit-free port of the helpers that used to live in ``ui/tab_profile.py``
-when the frontend migrated to React. The parsing rules are unchanged, so the
-API produces the same ``Skill``/cert/project lists the old form did.
-"""
+"""Profile parsing helpers and dictionaries for the Profile form."""
 
 from __future__ import annotations
 
@@ -142,28 +137,12 @@ def parse_list_input(text: str) -> list[str]:
     return items
 
 
-def is_fresh_profile(state: AppState, user_id: str) -> bool:
-    """Treat newly created/default profiles as blank so users fill details themselves."""
-    profile = state.profile
-    name = (profile.name or "").strip()
-    has_meaningful_data = bool(
-        profile.skills
-        or profile.certs
-        or profile.projects
-        or (profile.target_role or "").strip()
-        or profile.target_company
-        or state.requirements
-        or state.gap
-        or state.roadmap
-        or state.scores
-    )
-    return not has_meaningful_data and (not name or name == user_id)
-
-
 def profile_complete(state: AppState) -> bool:
-    """A profile is complete once name, skills, and target role are all set."""
+    """A profile is complete once name and target role are set.
+
+    Skills are optional; with none, the roadmap is personalized from scratch.
+    """
     profile = state.profile
     has_target = bool((profile.target_role or "").strip())
     has_name = bool((profile.name or "").strip())
-    has_skills = bool(profile.skills)
-    return has_target and has_name and has_skills
+    return has_target and has_name

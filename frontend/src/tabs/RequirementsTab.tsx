@@ -1,17 +1,5 @@
 import type { AppState } from "../types";
-import { Alert, Card } from "../components/ui";
-
-function ConfidenceBadge({ confidence }: { confidence: "curated" | "ai_estimated" }) {
-  const curated = confidence === "curated";
-  return (
-    <span
-      className="inline-block rounded-xl px-3 py-0.5 text-xs font-semibold text-white"
-      style={{ background: curated ? "#1a7f37" : "#b7791f" }}
-    >
-      {curated ? "Curated" : "AI-estimated"}
-    </span>
-  );
-}
+import { Alert, Card, ConfidenceBadge } from "../components/ui";
 
 export default function RequirementsTab({ state }: { state: AppState }) {
   const req = state.requirements;
@@ -28,7 +16,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
   return (
     <div className="sf-animate max-w-5xl space-y-5">
       <div>
-        <h2 className="text-xl">Target Role Requirements</h2>
+        <h2 className="sf-page-title">Target Role Requirements</h2>
         <p className="sf-muted">
           {req.role} · {req.company || "Any Company"}
         </p>
@@ -46,7 +34,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
       <hr className="border-[var(--sf-border)]" />
 
       <div>
-        <h3 className="text-lg">Skill Requirements</h3>
+        <h3 className="sf-section-title">Skill Requirements</h3>
         {req.requirements.length > 0 ? (
           <Card className="mt-2 overflow-x-auto p-4">
             <table className="w-full border-collapse text-sm">
@@ -69,16 +57,16 @@ export default function RequirementsTab({ state }: { state: AppState }) {
                         style={{
                           background:
                             r.priority === "must"
-                              ? "rgba(220,38,38,0.15)"
+                              ? "var(--sf-danger-bg)"
                               : r.priority === "good"
-                                ? "rgba(184,121,31,0.15)"
-                                : "rgba(148,163,184,0.15)",
+                                ? "var(--sf-pill-bg)"
+                                : "var(--sf-border)",
                           color:
                             r.priority === "must"
-                              ? "#ef4444"
+                              ? "var(--sf-danger)"
                               : r.priority === "good"
-                                ? "#b7791f"
-                                : "#94a3b8",
+                                ? "var(--sf-accent)"
+                                : "var(--sf-muted)",
                         }}
                       >
                         {r.priority}
@@ -97,7 +85,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div>
-          <h3 className="text-lg">Required Tools &amp; Technologies</h3>
+          <h3 className="sf-section-title">Required Tools &amp; Technologies</h3>
           {req.tools.length > 0 ? (
             <ul className="mt-2 space-y-1 text-sm">
               {req.tools.map((tool) => (
@@ -111,7 +99,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
           )}
         </div>
         <div>
-          <h3 className="text-lg">Recommended Certifications</h3>
+          <h3 className="sf-section-title">Recommended Certifications</h3>
           {req.certs.length > 0 ? (
             <ul className="mt-2 space-y-1 text-sm">
               {req.certs.map((cert) => (
@@ -127,7 +115,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
       </div>
 
       <div>
-        <h3 className="text-lg">Interview Process</h3>
+        <h3 className="sf-section-title">Interview Process</h3>
         {req.interview_process.length > 0 ? (
           <ol className="mt-2 space-y-2 text-sm">
             {req.interview_process.map((stage, i) => (
@@ -144,7 +132,7 @@ export default function RequirementsTab({ state }: { state: AppState }) {
       </div>
 
       <div>
-        <h3 className="text-lg">Additional Recommendations</h3>
+        <h3 className="sf-section-title">Additional Recommendations</h3>
         {recommendations.length > 0 ? (
           <div className="mt-2 space-y-3">
             {recommendations.map((rec, i) => (
@@ -153,11 +141,11 @@ export default function RequirementsTab({ state }: { state: AppState }) {
                   <div>
                     <strong>{rec.title}</strong>{" "}
                     <code className="ml-1 rounded bg-[var(--sf-pill-bg)] px-1.5 py-0.5 text-xs text-[var(--sf-pill-text)]">
-                      {rec.type.replace("_", " ").toLowerCase()}
+                      {rec.type.replaceAll("_", " ").toLowerCase()}
                     </code>
                   </div>
                   <span className="sf-muted shrink-0 text-xs">
-                    ⏱️ Effort: ~{rec.effort_hours}h
+                    Effort: ~{rec.effort_hours}h
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm text-[var(--sf-muted)]">{rec.why}</p>

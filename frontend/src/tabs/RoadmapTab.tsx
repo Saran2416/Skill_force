@@ -4,16 +4,16 @@ import { Alert, Card, Metric } from "../components/ui";
 import { ProgressBar } from "../components/inputs";
 
 const STATUS_BADGES: Record<StepStatus, string> = {
-  todo: "⏳ To Do",
-  doing: "🚀 In Progress",
-  done: "✅ Completed",
-  revision: "⚠️ Needs Revision",
+  todo: "To Do",
+  doing: "In Progress",
+  done: "Completed",
+  revision: "Needs Revision",
 };
 
 export default function RoadmapTab({ state }: { state: AppState }) {
   const roadmap = state.roadmap;
 
-  // Practice-task checkboxes are UI-local (they never persisted in Streamlit either).
+  // Practice-task checkboxes are UI-local and are not persisted to the server.
   const [checks, setChecks] = useState<Record<string, boolean>>({});
 
   if (!roadmap || roadmap.steps.length === 0) {
@@ -30,9 +30,9 @@ export default function RoadmapTab({ state }: { state: AppState }) {
   const badgeStyle = (status: StepStatus) => {
     switch (status) {
       case "revision":
-        return "bg-red-500/15 text-red-500 border border-red-500/40";
+        return "bg-[var(--sf-danger-bg)] text-[var(--sf-danger)] border border-[var(--sf-danger)]/40";
       case "done":
-        return "bg-emerald-500/15 text-emerald-500 border border-emerald-500/40";
+        return "bg-[var(--sf-success-bg)] text-[var(--sf-success)] border border-[var(--sf-success)]/40";
       case "doing":
         return "bg-[var(--sf-pill-bg)] text-[var(--sf-tab-active)] border border-[var(--sf-border)]";
       default:
@@ -43,10 +43,10 @@ export default function RoadmapTab({ state }: { state: AppState }) {
   return (
     <div className="sf-animate max-w-5xl space-y-5">
       <div>
-        <h2 className="text-xl">Learning Roadmap</h2>
+        <h2 className="sf-page-title">Learning Roadmap</h2>
         {roadmap.est_hours > 0 && (
           <p className="sf-muted mt-1">
-            ⏱️ <strong>Total Estimated Time:</strong> ~{roadmap.est_hours} hours to job readiness
+            <strong>Total Estimated Time:</strong> ~{roadmap.est_hours} hours to job readiness
           </p>
         )}
       </div>
@@ -66,7 +66,7 @@ export default function RoadmapTab({ state }: { state: AppState }) {
           return (
             <Card key={step.order} className="p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <h3 className="text-base font-bold">
+                <h3 className="sf-subsection-title">
                   Step {step.order}: {step.skill}{" "}
                   <span className="text-sm font-normal text-[var(--sf-muted)]">
                     (Target: Level {step.target_level}/5)
@@ -82,7 +82,7 @@ export default function RoadmapTab({ state }: { state: AppState }) {
               {isRevision && (
                 <div className="mt-3">
                   <Alert kind="error">
-                    ⚠️ <strong>Revision Required:</strong> Assessment results flagged this skill
+                    <strong>Revision Required:</strong> Assessment results flagged this skill
                     for review. Review foundational concepts and complete the practice tasks
                     before retaking.
                   </Alert>
@@ -91,7 +91,7 @@ export default function RoadmapTab({ state }: { state: AppState }) {
 
               {step.mini_project && (
                 <p className="mt-3 text-sm">
-                  🛠️ <strong>Mini-Project:</strong> {step.mini_project}
+                  <strong>Mini-Project:</strong> {step.mini_project}
                 </p>
               )}
 
@@ -139,7 +139,7 @@ export default function RoadmapTab({ state }: { state: AppState }) {
                           href={res.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[var(--sf-accent)] underline hover:text-[var(--sf-accent-2)]"
+                          className="text-[var(--sf-accent)] underline hover:text-[var(--sf-accent-strong)]"
                         >
                           {res.title}
                         </a>

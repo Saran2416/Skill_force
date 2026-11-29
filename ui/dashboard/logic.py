@@ -1,4 +1,4 @@
-"""Pure, Streamlit-free logic for the learner dashboard.
+"""Pure logic for the learner dashboard.
 
 Every function here is read-only with respect to ``AppState`` and tolerates
 ``None`` for ``requirements``/``gap``/``roadmap`` as well as an empty profile.

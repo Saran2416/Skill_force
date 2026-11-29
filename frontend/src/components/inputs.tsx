@@ -95,7 +95,7 @@ export function MultiSelect({
             <button
               type="button"
               aria-label={`Remove ${v}`}
-              className="font-bold hover:text-red-400"
+              className="font-bold hover:text-[var(--sf-danger)]"
               onClick={(e) => {
                 e.stopPropagation();
                 toggle(v);
@@ -141,7 +141,7 @@ export function MultiSelect({
   );
 }
 
-/** Horizontal progress bar (replaces st.progress). */
+/** Horizontal progress bar for skill levels and roadmap completion. */
 export function ProgressBar({ value }: { value: number }) {
   const pct = Math.min(100, Math.max(0, value));
   return (

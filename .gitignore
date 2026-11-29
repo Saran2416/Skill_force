@@ -2,6 +2,7 @@
 __pycache__/
 *.db
 .venv/
+.venv_test/
 .vercel/
 agents/assessor/cache/*.tmp
 frontend/node_modules/

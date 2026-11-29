@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Type
 
 from pydantic import BaseModel, ValidationError
 
@@ -21,6 +20,12 @@ def _strip_code_fences(value: str) -> str:
     return text
 
 
+def _build_prompt(system: str, user: str, schema: type[BaseModel]) -> str:
+    """Build the JSON-only prompt shared by both LLM providers."""
+    schema_json = json.dumps(schema.model_json_schema(), separators=(",", ":"))
+    return f"{system}\n\n{user}\n\nReturn JSON only matching this schema:\n{schema_json}"
+
+
 def call_llm(
     system: str,
     user: str,
@@ -29,7 +34,10 @@ def call_llm(
 ) -> BaseModel:
     """Call the configured LLM or return a local mock object validated against the schema."""
 
-    if os.getenv("USE_MOCK_LLM") == "1":
+    # Offline mock mode is the default so a plain local run works without API keys.
+    # Only an explicit USE_MOCK_LLM=0 (or false/no) switches to live providers.
+    mock_mode = os.getenv("USE_MOCK_LLM", "1").strip().lower() not in {"0", "false", "no"}
+    if mock_mode:
         if mock is None:
             raise ValueError("Provide a mock= for offline mode")
         payload = mock.model_dump(mode="json") if isinstance(mock, BaseModel) else mock
@@ -51,7 +59,7 @@ def call_llm(
             raise LLMError("anthropic package is not installed") from exc
 
         client = anthropic.Anthropic(api_key=api_key, timeout=30.0)
-        prompt = f"{system}\n\n{user}\n\nReturn JSON only matching this schema:\n{json.dumps(schema.model_json_schema(), separators=(',', ':'))}"
+        prompt = _build_prompt(system, user, schema)
         response = client.messages.create(
             model=model_name,
             max_tokens=2048,
@@ -67,7 +75,7 @@ def call_llm(
             raise LLMError("openai package is not installed") from exc
 
         client = OpenAI(api_key=api_key, timeout=30.0)
-        prompt = f"{system}\n\n{user}\n\nReturn JSON only matching this schema:\n{json.dumps(schema.model_json_schema(), separators=(',', ':'))}"
+        prompt = _build_prompt(system, user, schema)
         response = client.responses.create(
             model=model_name,
             input=prompt,
@@ -101,5 +109,3 @@ def call_llm(
             else:
                 response = client.responses.create(model=model_name, input=text)
                 text = getattr(response, "output_text", "") or ""
-
-    raise LLMError(f"LLM output was not valid for {schema.__name__}.")

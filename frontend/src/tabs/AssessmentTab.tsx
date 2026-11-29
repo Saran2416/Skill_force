@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { api, ApiError } from "../api";
+import { api, apiErrorMessage } from "../api";
 import type { AppState, Quiz, ScoreResponse, ScoreResult } from "../types";
 import { Alert, Card, Metric } from "../components/ui";
 import { Select } from "../components/inputs";
@@ -19,7 +19,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
     state.roadmap?.steps.forEach((s) => names.push(s.skill));
     const unique = [...new Set(names.map((s) => s.trim()).filter(Boolean))];
     return unique.length > 0 ? unique : ["Python", "SQL", "JavaScript", "HTML"];
-  }, [state]);
+  }, [state.profile.skills, state.requirements?.requirements, state.roadmap?.steps]);
 
   const [skill, setSkill] = useState(candidateSkills[0]);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
@@ -38,7 +38,8 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
   const quizMatchesSelection =
     quiz !== null &&
     quiz.questions.length > 0 &&
-    (!quizSkill || quizSkill.trim().toLowerCase() === skill.trim().toLowerCase());
+    quizSkill !== null &&
+    quizSkill.trim().toLowerCase() === skill.trim().toLowerCase();
 
   const flash = (msg: string | null) => {
     clearFlash();
@@ -54,7 +55,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
       setQuizSkill(skill);
       setAnswers({});
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Failed to generate quiz.");
+      setError(apiErrorMessage(e, "Failed to generate quiz."));
     } finally {
       setBusy(null);
     }
@@ -72,7 +73,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
       onDone(resp);
       if (resp.error) setError(resp.error);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Failed to simulate score.");
+      setError(apiErrorMessage(e, "Failed to simulate score."));
     } finally {
       setBusy(null);
     }
@@ -95,7 +96,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
       setAnswers({});
       if (resp.error) setError(resp.error);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Failed to submit quiz.");
+      setError(apiErrorMessage(e, "Failed to submit quiz."));
     } finally {
       setBusy(null);
     }
@@ -106,7 +107,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
   return (
     <div className="sf-animate max-w-5xl space-y-5">
       <div>
-        <h2 className="text-xl">Skill Assessment &amp; Verification</h2>
+        <h2 className="sf-page-title">Skill Assessment &amp; Verification</h2>
         <p className="sf-muted">
           Validate your proficiency with quizzes or simulations and update your learning plan.
         </p>
@@ -135,7 +136,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
       <div className="grid gap-6 md:grid-cols-2">
         {/* --- quiz --- */}
         <Card className="p-5">
-          <h3 className="text-lg">📝 Take Live Quiz</h3>
+          <h3 className="sf-section-title">Take Live Quiz</h3>
           <p className="sf-muted mt-1 text-sm">
             Generate a tailored 5-question multiple choice assessment.
           </p>
@@ -163,7 +164,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
 
         {/* --- simulation --- */}
         <Card className="p-5">
-          <h3 className="text-lg">🎚️ Simulate Score</h3>
+          <h3 className="sf-section-title">Simulate Score</h3>
           <p className="sf-muted mt-1 text-sm">
             Simulate an assessment outcome to test roadmap and gap impact.
           </p>
@@ -205,7 +206,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
 
       {quiz && quizMatchesSelection && (
         <Card className="p-5">
-          <h3 className="text-lg">
+          <h3 className="sf-section-title">
             Assessment for <strong>{quiz.skill}</strong>
           </h3>
           <div className="mt-4 space-y-5">
@@ -252,14 +253,14 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
         <>
           <hr className="border-[var(--sf-border)]" />
           <div>
-            <h3 className="text-lg">Latest Assessment Feedback</h3>
+            <h3 className="sf-section-title">Latest Assessment Feedback</h3>
             {lastResult && (
               <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Metric label="Score" value={`${Number(lastResult.score_percent).toLocaleString()}%`} />
                 <Metric label="Updated Skill Level" value={`${lastResult.new_level}/5`} />
                 <Metric
                   label="Status"
-                  value={lastResult.weak ? "⚠️ Weak (Needs Revision)" : "✅ Proficient"}
+                  value={lastResult.weak ? "Weak (Needs Revision)" : "Proficient"}
                 />
               </div>
             )}
@@ -280,7 +281,7 @@ export default function AssessmentTab({ state, explanation, onDone, clearFlash }
         <>
           <hr className="border-[var(--sf-border)]" />
           <div>
-            <h3 className="text-lg">Assessment History</h3>
+            <h3 className="sf-section-title">Assessment History</h3>
             <Card className="mt-2 overflow-x-auto p-4">
               <table className="w-full border-collapse text-sm">
                 <thead>

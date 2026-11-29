@@ -7,10 +7,9 @@ skill gap report, target role requirements, weak assessment skills, and complete
 from __future__ import annotations
 
 import logging
-from typing import Sequence
 
 from contracts.llm import call_llm
-from contracts.schemas import GapReport, Resource, Roadmap, RoadmapStep, RoleRequirements
+from contracts.schemas import GapReport, Roadmap, RoadmapStep, RoleRequirements
 from data.loader import get_resources
 
 from .prereqs import (
@@ -62,8 +61,8 @@ def _plan_activities(skill: str, target_level: int, is_revision: bool = False) -
 def build_roadmap(
     gap: GapReport,
     req: RoleRequirements,
-    weak_skills: list[str] = [],
-    completed: list[str] = [],
+    weak_skills: list[str] | None = None,
+    completed: list[str] | None = None,
 ) -> Roadmap:
     """Build a topologically sorted training roadmap for the learner.
 
@@ -87,9 +86,6 @@ def build_roadmap(
         for skill in (getattr(gap, "strengths", None) or [])
         if normalize_skill_name(skill)
     }
-
-    # Already satisfied skills that do not need to be scheduled
-    satisfied_norm = completed_norm | strengths_norm
 
     # Display name registry
     display_names: dict[str, str] = {}
@@ -125,7 +121,6 @@ def build_roadmap(
     # Transitive missing prerequisites resolution (target_level = 2, gap = 2)
     missing_prereqs: list[str] = []
     to_inspect: list[str] = list(gap_skills_order)
-    seen_prereqs: set[str] = set(gap_skills_order)
 
     while to_inspect:
         current_norm = to_inspect.pop(0)
@@ -145,7 +140,6 @@ def build_roadmap(
                 gap_levels[prereq_norm] = 2
                 missing_prereqs.append(prereq_norm)
                 to_inspect.append(prereq_norm)
-                seen_prereqs.add(prereq_norm)
 
     # All skills to schedule in topological order
     skills_to_schedule = missing_prereqs + gap_skills_order
