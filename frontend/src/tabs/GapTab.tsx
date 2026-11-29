@@ -240,37 +240,39 @@ export default function GapTab({ state }: { state: AppState }) {
           <p className="sf-eyebrow">Competency radar</p>
           <h3 className="sf-section-title mb-2">Coverage Overview</h3>
           {radar && radarRows.length > 0 ? (
-            <div className="h-72 w-full">
-              <ResponsiveContainer>
-                <RadarChart data={radarRows} outerRadius="72%">
-                  <PolarGrid stroke="var(--sf-border)" />
-                  <PolarAngleAxis dataKey="skill" tick={{ fill: "var(--sf-muted)", fontSize: 10 }} />
-                  <PolarRadiusAxis
-                    domain={[0, 5]}
-                    ticks={[0, 1, 2, 3, 4, 5]}
-                    tick={{ fill: "var(--sf-muted)", fontSize: 10 }}
-                    axisLine={false}
-                  />
-                  <Radar
-                    name="Current"
-                    dataKey="current"
-                    stroke="var(--sf-accent)"
-                    strokeWidth={2}
-                    fill="var(--sf-accent)"
-                    fillOpacity={0.2}
-                  />
-                  <Radar
-                    name="Required"
-                    dataKey="required"
-                    stroke="var(--sf-danger)"
-                    strokeWidth={2}
-                    strokeDasharray="5 4"
-                    fill="var(--sf-danger)"
-                    fillOpacity={0.12}
-                  />
-                  <Legend />
-                </RadarChart>
-              </ResponsiveContainer>
+            <div className="sf-scroll h-72 w-full overflow-x-auto">
+              <div className="h-full min-w-[320px]">
+                <ResponsiveContainer>
+                  <RadarChart data={radarRows} outerRadius="72%">
+                    <PolarGrid stroke="var(--sf-border)" />
+                    <PolarAngleAxis dataKey="skill" tick={{ fill: "var(--sf-muted)", fontSize: 10 }} />
+                    <PolarRadiusAxis
+                      domain={[0, 5]}
+                      ticks={[0, 1, 2, 3, 4, 5]}
+                      tick={{ fill: "var(--sf-muted)", fontSize: 10 }}
+                      axisLine={false}
+                    />
+                    <Radar
+                      name="Current"
+                      dataKey="current"
+                      stroke="var(--sf-accent)"
+                      strokeWidth={2}
+                      fill="var(--sf-accent)"
+                      fillOpacity={0.2}
+                    />
+                    <Radar
+                      name="Required"
+                      dataKey="required"
+                      stroke="var(--sf-danger)"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      fill="var(--sf-danger)"
+                      fillOpacity={0.12}
+                    />
+                    <Legend />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           ) : (
             <p className="sf-muted text-sm">No radar data available to chart.</p>

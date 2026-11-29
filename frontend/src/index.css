@@ -231,6 +231,10 @@ pre,
   border-color: var(--sf-accent);
 }
 
+.sf-input-password {
+  padding-right: 2.6rem;
+}
+
 .sf-label {
   display: block;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -272,6 +276,7 @@ pre,
   font-size: 1.15rem;
   line-height: 1.35;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------------------

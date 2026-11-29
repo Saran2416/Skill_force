@@ -36,6 +36,7 @@ export default function AppShell({
   const [tab, setTab] = useState<Tab>("Dashboard");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => setView(data), [data]);
 
@@ -63,6 +64,13 @@ export default function AppShell({
     setError(null);
   }, []);
 
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    clearFlash();
+    setMobileNavOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const onProfileSaved = (resp: MutationResponse, goToDashboard = false) => {
     applyMutation(resp);
     if (!resp.error) {
@@ -79,9 +87,50 @@ export default function AppShell({
   const logEntries = useMemo(() => [...state.log].slice(-30).reverse(), [state.log]);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="min-h-screen lg:flex">
+      {/* ------------------------------------------------ mobile top bar */}
+      <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-4 py-3 lg:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded border border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] font-mono text-[10px] font-bold text-[var(--sf-accent)]">
+            SF
+          </span>
+          <div className="min-w-0">
+            <h1 className="sf-brand truncate">SkillForce</h1>
+            <p className="sf-eyebrow truncate">{tab}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            className="sf-btn px-3 py-1.5 text-xs"
+            onClick={() => void onLogout()}
+            aria-label="Log out of SkillForce"
+          >
+            Log out
+          </button>
+          <button
+            className="sf-btn px-3 py-1.5 text-xs"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation and activity log"
+          >
+            Menu
+          </button>
+        </div>
+      </div>
+
+      {mobileNavOpen && (
+        <button
+          className="fixed inset-0 z-30 bg-black/70 lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-label="Close navigation"
+        />
+      )}
+
       {/* ------------------------------------------------ control rail */}
-      <aside className="sf-scroll sticky top-0 flex h-screen w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-3 py-4 lg:w-64">
+      <aside
+        className={`sf-scroll fixed inset-y-0 left-0 z-40 flex h-screen w-[min(18rem,85vw)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-3 py-4 transition-transform duration-200 lg:static lg:z-auto lg:w-64 lg:translate-x-0 ${
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
         <div className="shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded border border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] font-mono text-[10px] font-bold tracking-wide text-[var(--sf-accent)]">
@@ -104,10 +153,7 @@ export default function AppShell({
                 {TABS.map((item, index) => (
                   <button
                     key={item}
-                    onClick={() => {
-                      setTab(item);
-                      clearFlash();
-                    }}
+                    onClick={() => selectTab(item)}
                     className={`sf-nav-item ${tab === item ? "is-active" : ""}`}
                   >
                     <span className="sf-nav-index">{String(index + 1).padStart(2, "0")}</span>
@@ -147,11 +193,9 @@ export default function AppShell({
             )}
           </Card>
 
-          {!view.fixture_mode && (
-            <button className="sf-btn mt-3 w-full" onClick={() => void onLogout()}>
-              Log out
-            </button>
-          )}
+          <button className="sf-btn mt-3 w-full" onClick={() => void onLogout()}>
+            Log out
+          </button>
 
           <hr className="my-4 border-[var(--sf-border-soft)]" />
 
@@ -186,7 +230,7 @@ export default function AppShell({
       </aside>
 
       {/* ------------------------------------------------ workspace */}
-      <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-4 lg:px-8 lg:pb-6 lg:pt-6">
         <div className="mx-auto w-full max-w-[1500px]">
           <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--sf-border-soft)] pb-4">
             <div>
@@ -194,11 +238,18 @@ export default function AppShell({
               <h1>Career Accelerator</h1>
               <p className="sf-muted">See where you stand and what to learn next.</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Pill>
                 <span className="sf-status-dot text-[var(--sf-success)]" /> Live
               </Pill>
               <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
+              <button
+                className="sf-btn px-3 py-1.5 text-xs"
+                onClick={() => void onLogout()}
+                aria-label="Log out of SkillForce"
+              >
+                Log out
+              </button>
             </div>
           </header>
 
@@ -268,6 +319,25 @@ export default function AppShell({
           )}
         </div>
       </main>
+
+      {/* ------------------------------------------------ mobile tab bar */}
+      {profileReady && (
+        <nav className="sf-scroll fixed inset-x-0 bottom-0 z-20 flex gap-1 overflow-x-auto border-t border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-2 py-2 lg:hidden">
+          {TABS.map((item) => (
+            <button
+              key={item}
+              onClick={() => selectTab(item)}
+              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                tab === item
+                  ? "bg-[var(--sf-pill-bg)] text-[var(--sf-heading)]"
+                  : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
+              }`}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

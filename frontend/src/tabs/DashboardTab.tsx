@@ -102,7 +102,11 @@ export default function DashboardTab({ state }: { state: AppState }) {
               <span className="sf-pill">{model.required_skills.length} nodes</span>
             </div>
           </div>
-          <SkillGraph role={targetRole} skills={model.required_skills} />
+          <div className="sf-scroll overflow-x-auto">
+            <div className="min-w-[640px]">
+              <SkillGraph role={targetRole} skills={model.required_skills} />
+            </div>
+          </div>
         </Card>
 
         {/* signals and next action */}
