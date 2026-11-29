@@ -261,7 +261,16 @@ export default function AppShell({
               <h1>Your career workspace</h1>
               <p className="sf-muted">Review your profile, gaps, and plan.</p>
             </div>
-            <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
+              <button
+                className="sf-btn px-3 py-1.5 text-xs"
+                onClick={() => void onLogout()}
+                aria-label="Log out of SkillForce"
+              >
+                Log out
+              </button>
+            </div>
           </header>
 
           {notice && (
