@@ -7,9 +7,11 @@ import type {
   MetaResponse,
   MutationResponse,
 } from "../types";
-import { Alert, Card, Metric, Pill, Spinner } from "../components/ui";
+import { Alert, Card, SectionHead, Spinner, Stat } from "../components/ui";
 import { Select } from "../components/inputs";
+import { StepProgress } from "../components/charts";
 import { XPCounter } from "../components/gamification";
+import { Icon } from "../components/icons";
 
 interface Props {
   state: AppState;
@@ -29,7 +31,7 @@ interface ProfilePayload {
   target_company: string | null;
 }
 
-const STEPS = ["Welcome", "Goal", "Review"] as const;
+const STEPS = ["Name", "Goal", "Review"] as const;
 
 export default function OnboardingTab({ state, userId, onDone, clearFlash }: Props) {
   const [step, setStep] = useState(0);
@@ -43,20 +45,27 @@ export default function OnboardingTab({ state, userId, onDone, clearFlash }: Pro
     (state.profile.name ?? "") && state.profile.name !== userId ? state.profile.name : "",
   );
   const [role, setRole] = useState(state.profile.target_role ?? "");
-  const [company, setCompany] = useState(state.profile.target_company ?? "");
+  const [companyChoice, setCompanyChoice] = useState("");
+  const [customCompany, setCustomCompany] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      api.get<CatalogResponse>("/catalog?type=career"),
-      api.get<MetaResponse>("/meta"),
-    ])
+    Promise.all([api.get<CatalogResponse>("/catalog?type=career"), api.get<MetaResponse>("/meta")])
       .then(([catalogResponse, metaResponse]) => {
         if (cancelled) return;
         setCatalog(catalogResponse.items);
         setMeta(metaResponse);
         if (!role && metaResponse.roles.length > 0) {
           setRole(metaResponse.roles[0]);
+        }
+        const storedCompany = state.profile.target_company ?? "";
+        if (storedCompany) {
+          if (metaResponse.companies.includes(storedCompany)) {
+            setCompanyChoice(storedCompany);
+          } else {
+            setCompanyChoice("Other");
+            setCustomCompany(storedCompany);
+          }
         }
       })
       .catch((e) => {
@@ -75,6 +84,11 @@ export default function OnboardingTab({ state, userId, onDone, clearFlash }: Pro
     () => catalog.find((item) => (item.target_role || item.title) === role) ?? null,
     [catalog, role],
   );
+
+  const finalCompany =
+    companyChoice === "Other"
+      ? customCompany.trim() || null
+      : companyChoice.trim() || null;
 
   const canContinue = step === 0 ? name.trim().length > 0 : Boolean(role.trim());
 
@@ -103,7 +117,7 @@ export default function OnboardingTab({ state, userId, onDone, clearFlash }: Pro
       custom_certs_text: "",
       projects_text: (state.profile.projects ?? []).join("\n"),
       target_role: role.trim(),
-      target_company: company.trim() || null,
+      target_company: finalCompany,
     };
 
     setSaving(true);
@@ -116,93 +130,72 @@ export default function OnboardingTab({ state, userId, onDone, clearFlash }: Pro
     }
   };
 
-  if (loading) return <Spinner label="Preparing your career path..." />;
+  if (loading) return <Spinner label="Preparing your career path…" />;
 
   return (
-    <div className="sf-animate mx-auto max-w-3xl space-y-5">
-      <header className="text-center">
-        <p className="sf-eyebrow">Onboarding</p>
-        <h2 className="sf-page-title">Let's build your path</h2>
-        <p className="sf-muted">Three quick steps to a personalised learning plan.</p>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header className="border-b border-[var(--sf-border)] pb-5">
+        <p className="sf-kicker mb-2">Onboarding · 3 steps</p>
+        <h2 className="sf-page-title">Let's build your path.</h2>
+        <p className="sf-page-lede mt-2">
+          Name, goal, review. The ledger does the rest: requirements, gaps, a checkpointed roadmap,
+          and the first lessons.
+        </p>
       </header>
 
-      <div className="flex items-center justify-center gap-2">
-        {STEPS.map((label, index) => (
-          <div key={label} className="flex items-center gap-2">
-            <span
-              className={`grid h-7 w-7 place-items-center rounded-full border font-mono text-[11px] font-semibold ${
-                index <= step
-                  ? "border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] text-[var(--sf-accent)]"
-                  : "border-[var(--sf-border-soft)] text-[var(--sf-muted)]"
-              }`}
-            >
-              {index + 1}
-            </span>
-            <span
-              className={`hidden text-xs font-medium sm:inline ${
-                index <= step ? "text-[var(--sf-heading)]" : "text-[var(--sf-muted)]"
-              }`}
-            >
-              {label}
-            </span>
-            {index < STEPS.length - 1 && (
-              <span className="h-px w-6 bg-[var(--sf-border-soft)]" aria-hidden="true" />
-            )}
-          </div>
-        ))}
+      <div className="mb-1">
+        <StepProgress
+          ariaLabel="Onboarding"
+          steps={STEPS.map((label, index) => ({
+            label,
+            state: index < step ? "done" : index === step ? "current" : "todo",
+          }))}
+          onStepSelect={(index) => {
+            if (index < step) setStep(index);
+          }}
+        />
       </div>
 
       {error && <Alert kind="error">{error}</Alert>}
 
       {step === 0 && (
-        <Card className="space-y-4 p-6">
-          <div>
-            <p className="sf-eyebrow">Step 1 of 3</p>
-            <h3 className="sf-section-title">What should we call you?</h3>
-            <p className="sf-muted mt-1 text-sm">
-              Your name personalises the workspace and mentor replies.
-            </p>
-          </div>
-          <div>
-            <label className="sf-label" htmlFor="onboarding-name">
-              Full name
-            </label>
-            <input
-              id="onboarding-name"
-              className="sf-input"
-              placeholder="e.g. Aarav Sharma"
-              value={name}
-              autoFocus
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && canContinue) setStep(1);
-              }}
-            />
-          </div>
-          <div className="flex justify-end">
-            <button
-              className="sf-btn sf-btn-primary"
-              disabled={!canContinue}
-              onClick={() => setStep(1)}
-            >
+        <Card className="p-6">
+          <SectionHead kicker="Step 01" title="What should we call you?" />
+          <p className="mb-4 text-[0.84rem] leading-relaxed text-[var(--sf-muted)]">
+            Your name personalises the workspace and the mentor's replies. Nothing else is public.
+          </p>
+          <label className="sf-label" htmlFor="onboarding-name">
+            Full name
+          </label>
+          <input
+            id="onboarding-name"
+            className="sf-input"
+            placeholder="e.g. Aarav Sharma"
+            value={name}
+            autoFocus
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && canContinue) setStep(1);
+            }}
+          />
+          <div className="mt-5 flex justify-end">
+            <button className="sf-btn sf-btn-primary" disabled={!canContinue} onClick={() => setStep(1)}>
               Continue
+              <Icon name="arrowRight" size={13} />
             </button>
           </div>
         </Card>
       )}
 
       {step === 1 && (
-        <Card className="space-y-4 p-6">
-          <div>
-            <p className="sf-eyebrow">Step 2 of 3</p>
-            <h3 className="sf-section-title">Pick a career goal</h3>
-            <p className="sf-muted mt-1 text-sm">
-              We use this to compare requirements, map your gaps, and plan lessons.
-            </p>
-          </div>
+        <Card className="p-6">
+          <SectionHead kicker="Step 02" title="Pick a career goal" />
+          <p className="mb-4 text-[0.84rem] leading-relaxed text-[var(--sf-muted)]">
+            The goal decides which requirement sheet, gap report, and roadmap get generated.
+          </p>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {catalog.map((item) => {
+            {catalog.map((item, index) => {
               const itemRole = item.target_role || item.title;
               const active = itemRole === role;
               return (
@@ -210,32 +203,40 @@ export default function OnboardingTab({ state, userId, onDone, clearFlash }: Pro
                   key={item.id}
                   type="button"
                   onClick={() => setRole(itemRole)}
-                  className={`rounded-lg border p-3 text-left transition ${
+                  aria-pressed={active}
+                  className={`border p-3 text-left transition ${
                     active
-                      ? "border-[var(--sf-accent)] bg-[var(--sf-pill-bg)]"
-                      : "border-[var(--sf-border-soft)] hover:border-[var(--sf-border)]"
+                      ? "border-[var(--sf-accent)] bg-[var(--sf-accent-soft)]"
+                      : "border-[var(--sf-border-soft)] hover:border-[var(--sf-border)] hover:bg-[var(--sf-surface-strong)]"
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg" aria-hidden="true">
-                      {item.emoji}
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[0.84rem] font-medium text-[var(--sf-heading)]">
+                      {item.title}
                     </span>
-                    <span className="text-sm font-semibold">{item.title}</span>
-                    {active && <Pill>Selected</Pill>}
+                    <span className="sf-mono shrink-0 text-[0.56rem] uppercase tracking-[0.1em] text-[var(--sf-faint)]">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
                   </div>
-                  <p className="sf-muted mt-1 text-[11px] leading-snug">{item.description}</p>
-                  <p className="sf-mono mt-1.5 text-[10px] text-[var(--sf-muted)]">
-                    {item.skills.length} skills · ~{item.estimated_hours}h
+                  <p className="mt-1 text-[0.72rem] leading-snug text-[var(--sf-muted)]">
+                    {item.description}
                   </p>
+                  <p className="sf-mono mt-2 text-[0.6rem] uppercase tracking-[0.08em] text-[var(--sf-faint)]">
+                    {item.skills.length} skills · ~{item.estimated_hours} h
+                  </p>
+                  {active && <span className="sf-status sf-status-gap mt-2">Selected</span>}
                 </button>
               );
             })}
           </div>
 
           {meta && meta.roles.length > 0 && (
-            <div>
-              <label className="sf-label">Or choose another role</label>
+            <div className="mt-4 border-t border-[var(--sf-border-soft)] pt-4">
+              <label className="sf-label" htmlFor="onboarding-role-select">
+                Or choose another role
+              </label>
               <Select
+                id="onboarding-role-select"
                 value={role}
                 onChange={setRole}
                 options={meta.roles}
@@ -245,46 +246,42 @@ export default function OnboardingTab({ state, userId, onDone, clearFlash }: Pro
             </div>
           )}
 
-          <div className="flex justify-between">
+          <div className="mt-5 flex justify-between">
             <button className="sf-btn" onClick={() => setStep(0)}>
+              <Icon name="chevronLeft" size={13} />
               Back
             </button>
-            <button
-              className="sf-btn sf-btn-primary"
-              disabled={!canContinue}
-              onClick={() => setStep(2)}
-            >
+            <button className="sf-btn sf-btn-primary" disabled={!canContinue} onClick={() => setStep(2)}>
               Continue
+              <Icon name="arrowRight" size={13} />
             </button>
           </div>
         </Card>
       )}
 
       {step === 2 && (
-        <Card className="space-y-4 p-6">
-          <div>
-            <p className="sf-eyebrow">Step 3 of 3</p>
-            <h3 className="sf-section-title">Review your starter plan</h3>
-            <p className="sf-muted mt-1 text-sm">
-              You can refine skills and projects later in your profile.
-            </p>
+        <Card className="p-6">
+          <SectionHead kicker="Step 03" title="Review the starting sheet" />
+          <p className="mb-4 text-[0.84rem] leading-relaxed text-[var(--sf-muted)]">
+            Skills and projects can be refined later in Profile. This sets the first target.
+          </p>
+
+          <div className="sf-stat-strip grid-cols-3">
+            <Stat label="Name" value={name.trim() || "—"} />
+            <Stat label="Goal" value={role || "—"} />
+            <Stat
+              label="Skills tracked"
+              value={String(state.profile.skills.length)}
+              note="add more in Profile"
+            />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Metric label="Name" value={name.trim() || "—"} />
-            <Metric label="Goal" value={role || "—"} />
-            <Metric label="Skills tracked" value={`${state.profile.skills.length}`} />
-          </div>
-
-          {selected && (
-            <div className="rounded-lg border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-3">
-              <p className="sf-eyebrow mb-1">Required skills</p>
+          {selected && selected.skills.length > 0 && (
+            <div className="mt-4 border-t border-[var(--sf-border)] pt-3">
+              <p className="sf-eyebrow mb-2">The role expects</p>
               <div className="flex flex-wrap gap-1">
                 {selected.skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="rounded border border-[var(--sf-border-soft)] bg-[var(--sf-pill-bg)] px-1.5 py-0.5 text-[10px] text-[var(--sf-pill-text)]"
-                  >
+                  <span key={skill} className="sf-tag">
                     {skill}
                   </span>
                 ))}
@@ -293,33 +290,59 @@ export default function OnboardingTab({ state, userId, onDone, clearFlash }: Pro
           )}
 
           {meta && meta.companies.length > 0 && (
-            <div>
-              <label className="sf-label">Target company (optional)</label>
+            <div className="mt-4">
+              <label className="sf-label" htmlFor="onboarding-company">
+                Target company (optional)
+              </label>
               <Select
-                value={company}
-                onChange={setCompany}
-                options={meta.companies}
+                id="onboarding-company"
+                value={companyChoice}
+                onChange={(value) => setCompanyChoice(value)}
+                options={[...meta.companies, "Other"]}
                 placeholder="Any company"
                 ariaLabel="Target company"
               />
+              {companyChoice === "Other" && (
+                <input
+                  id="onboarding-company-custom"
+                  className="sf-input mt-2"
+                  placeholder="Company name, e.g. Acme Corp"
+                  aria-label="Custom target company"
+                  value={customCompany}
+                  onChange={(event) => setCustomCompany(event.target.value)}
+                />
+              )}
             </div>
           )}
 
-          <div className="flex items-center justify-between rounded-lg border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] px-3 py-2">
-            <span className="sf-muted text-xs">Starting bonus for setting a goal</span>
-            <XPCounter value={50} label="XP" />
+          <div className="mt-4 flex items-center justify-between border-y border-[var(--sf-border-soft)] py-2.5">
+            <span className="text-[0.76rem] text-[var(--sf-muted)]">Starting bonus for setting a goal</span>
+            <span className="flex items-center gap-2">
+              <Icon name="bolt" size={13} style={{ color: "var(--sf-accent)" }} />
+              <XPCounter value={50} label="XP" />
+            </span>
           </div>
 
-          <div className="flex justify-between">
+          <div className="mt-5 flex justify-between">
             <button className="sf-btn" onClick={() => setStep(1)}>
+              <Icon name="chevronLeft" size={13} />
               Back
             </button>
-            <button className="sf-btn sf-btn-primary" disabled={saving || !canContinue} onClick={() => void submit()}>
-              {saving ? "Building plan..." : "Build my plan"}
+            <button
+              className="sf-btn sf-btn-primary"
+              disabled={saving || !canContinue}
+              onClick={() => void submit()}
+            >
+              {saving ? "Building plan…" : "Build my plan"}
+              <Icon name="arrowRight" size={13} />
             </button>
           </div>
         </Card>
       )}
+
+      <p className="text-center sf-mono text-[0.58rem] uppercase tracking-[0.14em] text-[var(--sf-faint)]">
+        SkillForce · the career ledger
+      </p>
     </div>
   );
 }

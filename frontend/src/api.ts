@@ -47,6 +47,44 @@ export const api = {
       method: "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
+  /** POST a raw audio blob (no JSON envelope) and read a JSON reply. */
+  postAudio: async <T>(path: string, blob: Blob): Promise<T> => {
+    const res = await fetch(`/api${path}`, {
+      method: "POST",
+      body: blob,
+      headers: { "Content-Type": blob.type || "application/octet-stream" },
+    });
+    if (!res.ok) {
+      let message = `Request failed (${res.status})`;
+      try {
+        const body = await res.json();
+        message = errorMessage(body?.detail, message);
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new ApiError(res.status, message);
+    }
+    return (await res.json()) as T;
+  },
+  /** POST JSON and read an audio blob back. */
+  postForAudio: async (path: string, body: unknown): Promise<Blob> => {
+    const res = await fetch(`/api${path}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json" },
+    });
+    if (!res.ok) {
+      let message = `Request failed (${res.status})`;
+      try {
+        const payload = await res.json();
+        message = errorMessage(payload?.detail, message);
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new ApiError(res.status, message);
+    }
+    return res.blob();
+  },
 };
 
 /** Normalize an unknown caught value to a user-facing API error message. */

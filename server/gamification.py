@@ -107,6 +107,15 @@ BADGES: list[dict[str, Any]] = [
         "condition_value": {"count": 10},
     },
     {
+        "id": "interview-ready",
+        "name": "Interview Ready",
+        "description": "Finish a full mock interview.",
+        "icon": "mic",
+        "category": "interview",
+        "condition_type": "interviews_completed",
+        "condition_value": {"count": 1},
+    },
+    {
         "id": "skill-master",
         "name": "Skill Master",
         "description": "Master a skill to level 4 or higher.",
@@ -227,6 +236,9 @@ def _badge_earned(state: AppState, badge: dict[str, Any]) -> bool:
         return len(state.scores) >= int(value.get("count", 0))
     if condition_type == "lessons_completed":
         return len(gamification.completed_lessons) >= int(value.get("count", 0))
+    if condition_type == "interviews_completed":
+        completed = sum(1 for session in state.interview_sessions if session.completed)
+        return completed >= int(value.get("count", 0))
     if condition_type == "skills_mastered":
         mastered = sum(1 for skill in state.profile.skills if skill.level >= 4)
         return mastered >= int(value.get("count", 0))

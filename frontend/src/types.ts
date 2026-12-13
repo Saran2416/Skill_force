@@ -140,6 +140,7 @@ export interface Gamification {
   xp: number;
   streak: number;
   hearts: number;
+  hearts_max?: number;
   league: League;
   last_login_date: string | null;
   daily_goal_target: number;
@@ -148,6 +149,83 @@ export interface Gamification {
   badges: string[];
   completed_lessons: string[];
   hearts_updated_at: string | null;
+}
+
+export type InterviewCategory = "behavioral" | "technical" | "situational" | "general";
+
+export interface InterviewQuestion {
+  id: number;
+  question: string;
+  focus: string;
+  category: InterviewCategory;
+  hint: string;
+  keywords: string[];
+}
+
+export interface InterviewAnswer {
+  question_id: number;
+  answer: string;
+  score: number;
+  word_count: number;
+  strengths: string[];
+  improvements: string[];
+  feedback: string;
+  answered_at: string;
+}
+
+export interface InterviewSession {
+  id: string;
+  role: string;
+  created_at: string;
+  questions: InterviewQuestion[];
+  answers: InterviewAnswer[];
+  overall_score: number;
+  xp_earned: number;
+  voice: boolean;
+  completed: boolean;
+}
+
+export interface InterviewAnswerResult {
+  question_index: number;
+  question_id: number;
+  score: number;
+  word_count: number;
+  feedback: string;
+  strengths: string[];
+  improvements: string[];
+  keywords: string[];
+  xp_gained: number;
+  completion_bonus: number;
+  overall_score: number;
+  completed: boolean;
+  next_index: number | null;
+  streak: number;
+  level: number;
+  league: League;
+  level_up: boolean;
+  new_badges: string[];
+}
+
+export interface VoiceCapabilities {
+  stt: boolean;
+  tts: boolean;
+  tts_provider: "edge" | "espeak" | "none";
+  model: string;
+  max_seconds: number;
+  max_chars: number;
+  voices: { id: string; label: string }[];
+}
+
+export interface VoiceTranscript {
+  text: string;
+  duration: number;
+  language: string;
+  provider: string;
+}
+
+export interface InterviewMutationResponse extends MutationResponse {
+  session: InterviewSession;
+  result: InterviewAnswerResult | Record<string, never>;
 }
 
 export interface AppState {
@@ -160,6 +238,7 @@ export interface AppState {
   log: LogEntry[];
   gamification: Gamification;
   notifications: AppNotification[];
+  interview_sessions: InterviewSession[];
 }
 
 /** Shape returned by agents.career_matcher.radar_data for the gap radar chart. */

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Icon } from "./icons";
 
 /** Styled native select. `value` of "" renders the placeholder option. */
 export function Select({
@@ -7,23 +8,25 @@ export function Select({
   options,
   placeholder,
   ariaLabel,
+  id,
 }: {
   value: string;
   onChange: (value: string) => void;
   options: string[];
   placeholder?: string;
   ariaLabel?: string;
+  /** Wire this up with a visible <label htmlFor> in the caller. */
+  id?: string;
 }) {
   return (
     <select
+      id={id}
       className="sf-select"
       value={value}
       aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value)}
     >
-      {placeholder !== undefined && (
-        <option value="">{placeholder}</option>
-      )}
+      {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((opt) => (
         <option key={opt} value={opt}>
           {opt}
@@ -75,44 +78,47 @@ export function MultiSelect({
   }, [open]);
 
   const lower = query.trim().toLowerCase();
-  const visible = options.filter((o) => !lower || o.toLowerCase().includes(lower));
+  const visible = options.filter((option) => !lower || option.toLowerCase().includes(lower));
 
-  const toggle = (opt: string) => {
+  const toggle = (option: string) => {
     onChange(
-      values.includes(opt) ? values.filter((v) => v !== opt) : [...values, opt],
+      values.includes(option)
+        ? values.filter((value) => value !== option)
+        : [...values, option],
     );
   };
 
   return (
     <div ref={rootRef} className="relative">
-      <div className="sf-input flex min-h-[42px] items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+      <div className="sf-input flex min-h-[38px] items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-1">
           {values.length === 0 && (
-            <span className="text-[var(--sf-muted)]">{placeholder ?? "Select"}</span>
+            <span className="text-[var(--sf-faint)]">{placeholder ?? "Select"}</span>
           )}
-          {values.map((v) => (
-            <span key={v} className="sf-pill flex items-center gap-1">
-              {v}
+          {values.map((value) => (
+            <span key={value} className="sf-tag items-center">
+              {value}
               <button
                 type="button"
-                aria-label={`Remove ${v}`}
-                className="font-bold hover:text-[var(--sf-danger)]"
-                onClick={() => toggle(v)}
+                aria-label={`Remove ${value}`}
+                className="ml-0.5 text-[var(--sf-faint)] transition hover:text-[var(--sf-danger)]"
+                onClick={() => toggle(value)}
               >
-                x
+                <Icon name="close" size={9} />
               </button>
             </span>
           ))}
         </div>
         <button
           type="button"
-          className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-[var(--sf-accent)]"
+          className="flex shrink-0 items-center gap-1 font-mono text-[0.56rem] uppercase tracking-[0.1em] text-[var(--sf-accent-ink)]"
           aria-label={label}
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpen((value) => !value)}
         >
           {open ? "Close" : "Choose"}
+          <Icon name={open ? "chevronDown" : "chevronRight"} size={10} />
         </button>
       </div>
 
@@ -121,32 +127,33 @@ export function MultiSelect({
           id={listId}
           role="group"
           aria-label={label}
-          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-xl border border-[var(--sf-border)] bg-[var(--sf-surface-strong)] p-2 shadow-lg"
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto border border-[var(--sf-border)] border-t-2 border-t-[var(--sf-heading)] bg-[var(--sf-surface)] p-1.5"
         >
           {searchable && (
             <input
-              className="sf-input mb-2"
+              className="sf-input mb-1.5"
               placeholder="Search"
               aria-label={`Search ${label}`}
               value={query}
               autoFocus
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(event) => setQuery(event.target.value)}
             />
           )}
           {visible.length === 0 && (
-            <div className="sf-muted px-2 py-1">No matches</div>
+            <div className="px-2 py-1.5 text-[0.78rem] text-[var(--sf-muted)]">No matches</div>
           )}
-          {visible.map((opt) => (
+          {visible.map((option) => (
             <label
-              key={opt}
-              className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[var(--sf-pill-bg)]"
+              key={option}
+              className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[0.8rem] transition hover:bg-[var(--sf-surface-strong)]"
             >
               <input
                 type="checkbox"
-                checked={values.includes(opt)}
-                onChange={() => toggle(opt)}
+                checked={values.includes(option)}
+                onChange={() => toggle(option)}
+                style={{ accentColor: "var(--sf-accent)" }}
               />
-              <span>{opt}</span>
+              <span>{option}</span>
             </label>
           ))}
         </div>
@@ -155,22 +162,7 @@ export function MultiSelect({
   );
 }
 
-/** Horizontal progress bar for skill levels and roadmap completion. */
-export function ProgressBar({ value, label }: { value: number; label?: string }) {
-  const pct = Math.min(100, Math.max(0, value));
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(pct)}
-      className="h-2 w-full overflow-hidden rounded-full bg-[var(--sf-border)]"
-    >
-      <div
-        className="h-full rounded-full bg-[var(--sf-accent)] transition-all duration-500"
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
+/*
+ * Progress bars live in components/charts.tsx as ProgressRail so every track
+ * in the product shares one geometry, one palette and one a11y contract.
+ */

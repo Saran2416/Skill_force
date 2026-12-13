@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AppState,
   GamificationMutationResponse,
   MutationResponse,
   StateResponse,
 } from "../types";
-import { Alert, Card, Metric, Pill } from "../components/ui";
+import { Alert } from "../components/ui";
 import { HeartsBar, LeagueBadge, StreakFlame, XPCounter } from "../components/gamification";
+import { Brand, BrandMark } from "../components/Brand";
+import { Icon, type IconName } from "../components/icons";
 import { api, apiErrorMessage } from "../api";
 import DashboardTab from "../tabs/DashboardTab";
 import ProfileTab from "../tabs/ProfileTab";
@@ -15,6 +17,7 @@ import GapTab from "../tabs/GapTab";
 import RoadmapTab from "../tabs/RoadmapTab";
 import AssessmentTab from "../tabs/AssessmentTab";
 import MentorTab from "../tabs/MentorTab";
+import InterviewTab from "../tabs/InterviewTab";
 import LearnTab from "../tabs/LearnTab";
 import CatalogTab from "../tabs/CatalogTab";
 import OnboardingTab from "../tabs/OnboardingTab";
@@ -28,23 +31,35 @@ const TABS = [
   "Gap",
   "Roadmap",
   "Assessment",
+  "Interview",
   "Mentor",
 ] as const;
 type Tab = (typeof TABS)[number];
 
-const LOG_LABELS: Record<string, string> = {
-  system: "Setup",
-  company_intel: "Requirements",
-  planner: "Roadmap",
-  assessor: "Assessment",
-  mentor: "Mentor",
-  gamification: "Progress",
-  learning: "Learning",
+const TAB_ICONS: Record<Tab, IconName> = {
+  Dashboard: "dashboard",
+  Learn: "learn",
+  Catalogue: "catalogue",
+  Profile: "profile",
+  Requirements: "requirements",
+  Gap: "gap",
+  Roadmap: "roadmap",
+  Assessment: "assessment",
+  Interview: "mic",
+  Mentor: "mentor",
 };
+
+const PRIMARY_MOBILE: Tab[] = ["Dashboard", "Learn", "Roadmap", "Profile"];
 
 function isProfileComplete(state: AppState): boolean {
   const p = state.profile;
   return Boolean((p.target_role ?? "").trim() && (p.name ?? "").trim());
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "SF";
+  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
 }
 
 export default function AppShell({
@@ -61,11 +76,67 @@ export default function AppShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [learnSkill, setLearnSkill] = useState<string | null>(null);
   const dailyLoginRef = useRef<string | null>(null);
+  const mobileSheetRef = useRef<HTMLDivElement | null>(null);
+  const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
+  const accountRef = useRef<HTMLDetailsElement | null>(null);
 
   useEffect(() => setView(data), [data]);
 
   const state = view.state;
   const profileReady = view.profile_ready;
+
+  // The mobile sheet is a modal surface: lock the page, move focus inside,
+  // keep Tab cycling within it, and restore both on close.
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    mobileCloseRef.current?.focus();
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileNavOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const root = mobileSheetRef.current;
+      if (!root) return;
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      previous?.focus?.();
+    };
+  }, [mobileNavOpen]);
+
+  // Close the account menu when clicking anywhere outside it.
+  useEffect(() => {
+    const el = accountRef.current;
+    if (!el) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (el.open && !el.contains(event.target as Node)) el.open = false;
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
 
   // After any mutation, merge the server's new state into the local view.
   const applyMutation = (resp: MutationResponse) => {
@@ -130,7 +201,7 @@ export default function AppShell({
         window.localStorage.setItem(key, "1");
         if (resp.bonus.is_new_day && resp.bonus.awarded > 0) {
           setNotice(
-            `Daily check-in: +${resp.bonus.awarded} XP · ${resp.bonus.streak}-day streak`,
+            `Daily check-in logged: +${resp.bonus.awarded} XP · ${resp.bonus.streak}-day streak`,
           );
         }
       })
@@ -152,7 +223,7 @@ export default function AppShell({
         setError(resp.error);
         return false;
       }
-      setNotice(`Goal updated to ${role}. Your roadmap has been refreshed.`);
+      setNotice(`Goal set to ${role}. Requirements, gaps, and roadmap refreshed.`);
       return true;
     } catch (e) {
       setError(apiErrorMessage(e, "Failed to set the career goal."));
@@ -163,235 +234,223 @@ export default function AppShell({
   const onProfileSaved = (resp: MutationResponse, goToDashboard = false) => {
     applyMutation(resp);
     if (!resp.error) {
-      setNotice("Profile saved. Your personalized roadmap is ready.");
+      setNotice("Profile saved. Your ledger and roadmap are up to date.");
       if (goToDashboard && isProfileComplete(resp.state)) setTab("Dashboard");
     }
   };
 
   const profile = state.profile;
-  const targetRole = profile.target_role || "Not set";
+  const targetRole = profile.target_role || "No target role";
   const targetCompany = profile.target_company || "Any company";
   const modeLabel = view.fixture_mode ? "Sample fixture" : "Authenticated";
+  const accountName = profile.name || view.username;
+  const accountInitials = initials(accountName);
 
-  const logEntries = useMemo(() => [...state.log].slice(-30).reverse(), [state.log]);
+  const accountPanel = (
+    <div className="sf-account-panel">
+      <p className="sf-label">Signed in</p>
+      <p className="truncate text-sm font-medium text-[var(--sf-heading)]">{accountName}</p>
+      <p className="sf-mono truncate text-[10px] text-[var(--sf-muted)]">{view.username}</p>
+      <div className="my-3 h-px bg-[var(--sf-border-soft)]" />
+      <p className="sf-label">Target</p>
+      <p className="text-sm font-medium text-[var(--sf-heading)]">{targetRole}</p>
+      <p className="text-xs text-[var(--sf-muted)]">{targetCompany}</p>
+      {state.gap && (
+        <div className="mt-3 flex items-baseline justify-between border-t border-[var(--sf-border-soft)] pt-2">
+          <span className="sf-eyebrow">Readiness</span>
+          <span className="sf-num text-sm font-semibold text-[var(--sf-heading)]">
+            {Number(state.gap.match_percent).toLocaleString()}%
+          </span>
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <LeagueBadge league={state.gamification.league} />
+        <HeartsBar hearts={state.gamification.hearts} compact />
+      </div>
+      <p className="sf-mono mt-3 text-[9px] uppercase tracking-[0.12em] text-[var(--sf-faint)]">
+        {modeLabel}
+      </p>
+      <button
+        className="sf-btn mt-3 w-full justify-start gap-2"
+        onClick={() => void onLogout()}
+      >
+        <Icon name="logout" size={14} />
+        Log out
+      </button>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen lg:flex">
-      {/* ------------------------------------------------ mobile top bar */}
-      <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-4 py-3 lg:hidden">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded border border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] font-mono text-[10px] font-bold text-[var(--sf-accent)]">
-            SF
-          </span>
-          <div className="min-w-0">
-            <h1 className="sf-brand truncate">SkillForce</h1>
-            <p className="sf-eyebrow truncate">{tab}</p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
+    <div className="min-h-screen">
+      <header className="sf-masthead">
+        <div className="sf-masthead-inner">
           <button
-            className="sf-btn px-3 py-1.5 text-xs"
-            onClick={() => void onLogout()}
-            aria-label="Log out of SkillForce"
+            type="button"
+            className="flex min-w-0 shrink-0 items-center gap-2.5 text-left"
+            onClick={() => (profileReady ? selectTab("Dashboard") : undefined)}
+            aria-label="SkillForce home"
           >
-            Log out
-          </button>
-          <button
-            className="sf-btn px-3 py-1.5 text-xs"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation and activity log"
-          >
-            Menu
-          </button>
-        </div>
-      </div>
-
-      {mobileNavOpen && (
-        <button
-          className="fixed inset-0 z-30 bg-black/70 lg:hidden"
-          onClick={() => setMobileNavOpen(false)}
-          aria-label="Close navigation"
-        />
-      )}
-
-      {/* ------------------------------------------------ control rail */}
-      <aside
-        className={`sf-scroll fixed inset-y-0 left-0 z-40 flex h-screen w-[min(18rem,85vw)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-3 py-4 transition-transform duration-200 lg:static lg:z-auto lg:w-64 lg:translate-x-0 ${
-          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <div className="shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded border border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] font-mono text-[10px] font-bold tracking-wide text-[var(--sf-accent)]">
-              SF
+            <BrandMark />
+            <span className="hidden min-w-0 sm:block">
+              <span className="sf-brand block leading-none">SkillForce</span>
+              <span className="sf-eyebrow mt-1 block leading-none">Career ledger</span>
             </span>
-            <div className="min-w-0">
-              <h1 className="sf-brand">SkillForce</h1>
-              <p className="sf-eyebrow">Career workspace</p>
-            </div>
-            <button
-              className="sf-btn ml-auto px-2 py-1 text-xs lg:hidden"
-              onClick={() => setMobileNavOpen(false)}
-              aria-label="Close navigation"
-            >
-              Close
-            </button>
-          </div>
-
-          <div className="mt-4">
-            <Pill>{modeLabel}</Pill>
-          </div>
+          </button>
 
           {profileReady && (
-            <div className="mt-5">
-              <p className="sf-eyebrow mb-2">Navigation</p>
-              <nav className="space-y-0.5">
-                {TABS.map((item, index) => (
+            <div className="hidden min-w-0 items-center gap-3 border-l border-[var(--sf-border-soft)] pl-4 xl:flex">
+              <span className="min-w-0">
+                <span className="sf-eyebrow block">Target</span>
+                <span className="block max-w-[16rem] truncate text-xs font-medium text-[var(--sf-heading)]">
+                  {targetRole}
+                </span>
+              </span>
+              <span className="hidden text-[10px] text-[var(--sf-faint)] 2xl:block">{targetCompany}</span>
+            </div>
+          )}
+
+          {profileReady && (
+            <nav className="sf-nav hidden flex-1 lg:flex" aria-label="Workspace sections">
+              {TABS.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => handleNav(item)}
+                  aria-current={tab === item ? "page" : undefined}
+                  className={`sf-nav-link ${tab === item ? "is-active" : ""}`}
+                >
+                  {item}
+                </button>
+              ))}
+            </nav>
+          )}
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            {profileReady && (
+              <>
+                <span className="hidden items-center gap-1.5 sm:inline-flex">
+                  <StreakFlame streak={state.gamification.streak} />
+                </span>
+                <span className="hidden h-4 w-px bg-[var(--sf-border-soft)] sm:block" />
+                <span className="hidden items-center gap-1.5 md:inline-flex">
+                  <Icon name="bolt" size={13} style={{ color: "var(--sf-accent)" }} />
+                  <span className="sf-mono text-[0.68rem] font-medium text-[var(--sf-ink-2)]">
+                    {Number(state.gamification.xp).toLocaleString()} XP
+                  </span>
+                </span>
+                <details className="sf-account hidden sm:block" ref={accountRef}>
+                  <summary className="sf-avatar" aria-label="Account and workspace details">
+                    {accountInitials}
+                  </summary>
+                  {accountPanel}
+                </details>
+              </>
+            )}
+            <button
+              type="button"
+              className="sf-icon-btn lg:hidden"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Icon name="menu" size={18} />
+            </button>
+            {!profileReady && (
+              <button className="sf-btn sf-btn-sm" onClick={() => void onLogout()}>
+                Log out
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {mobileNavOpen && (
+        <div className="sf-mobile-sheet" role="dialog" aria-modal="true" aria-label="Navigation" ref={mobileSheetRef}>
+          <div className="flex items-center justify-between border-b border-[var(--sf-border)] px-5 py-4">
+            <Brand />
+            <button
+              type="button"
+              className="sf-icon-btn"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close navigation"
+              ref={mobileCloseRef}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+          <div className="px-5 py-5">
+            {profileReady && (
+              <nav className="space-y-0.5" aria-label="All sections">
+                {TABS.map((item) => (
                   <button
                     key={item}
+                    type="button"
                     onClick={() => handleNav(item)}
                     className={`sf-nav-item ${tab === item ? "is-active" : ""}`}
                   >
-                    <span className="sf-nav-index">{String(index + 1).padStart(2, "0")}</span>
-                    {item}
+                    <Icon name={TAB_ICONS[item]} size={16} className="text-[var(--sf-muted)]" />
+                    <span className="flex-1 text-left">{item}</span>
+                    {tab === item && <span className="h-1.5 w-1.5 rounded-full bg-[var(--sf-accent)]" />}
                   </button>
                 ))}
               </nav>
-            </div>
-          )}
-
-          <hr className="my-4 border-[var(--sf-border-soft)]" />
-
-          <p className="sf-eyebrow mb-2">Account</p>
-          <Card className="p-3">
-            <div className="space-y-2 text-xs">
-              <div>
-                <p className="sf-eyebrow">Name</p>
-                <p className="truncate font-medium">{profile.name || view.username}</p>
-              </div>
-              <div>
-                <p className="sf-eyebrow">Account</p>
-                <p className="sf-mono break-all text-[11px]">{view.username}</p>
-              </div>
-              <div>
-                <p className="sf-eyebrow">Target</p>
-                <p className="break-words font-medium">{targetRole}</p>
-                <p className="sf-muted text-[11px]">{targetCompany}</p>
-              </div>
-            </div>
-            {state.gap && (
-              <div className="mt-3">
-                <Metric
-                  label="Readiness"
-                  value={`${Number(state.gap.match_percent).toLocaleString()}%`}
-                />
-              </div>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--sf-border-soft)] pt-3">
-              <XPCounter value={state.gamification.xp} />
-              <StreakFlame streak={state.gamification.streak} />
-              <HeartsBar hearts={state.gamification.hearts} compact />
-            </div>
-            <div className="mt-2">
-              <LeagueBadge league={state.gamification.league} />
-            </div>
-          </Card>
-
-          <button className="sf-btn mt-3 w-full" onClick={() => void onLogout()}>
-            Log out
-          </button>
-
-          <hr className="my-4 border-[var(--sf-border-soft)]" />
-
-          <p className="sf-eyebrow">Recent activity</p>
-          <p className="sf-muted mt-1 text-[11px]">Latest updates from your plan.</p>
-        </div>
-
-        <div className="sf-scroll mt-2 min-h-[12rem] flex-1 space-y-1.5 pr-1">
-          {logEntries.length === 0 && (
-            <p className="sf-muted text-xs">No activity logged yet.</p>
-          )}
-          {logEntries.map((entry, idx) => (
-            <Card
-              key={
-                entry.timestamp
-                  ? `${entry.timestamp}-${entry.agent}-${entry.action}`
-                  : `${entry.agent}-${entry.action}-${idx}`
-              }
-              className="p-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--sf-accent)]">
-                  {LOG_LABELS[entry.agent] ?? entry.agent.replaceAll("_", " ")}
-                </span>
-                <span className="sf-mono text-[9px] text-[var(--sf-muted)]">
-                  {entry.timestamp ? entry.timestamp.slice(0, 19).replace("T", " ") : ""}
-                </span>
+            <div className="my-5 h-px bg-[var(--sf-border-soft)]" />
+            <div className="space-y-3">
+              <div>
+                <p className="sf-label">Signed in</p>
+                <p className="text-sm font-medium">{accountName}</p>
+                <p className="sf-mono text-[10px] text-[var(--sf-muted)]">{view.username}</p>
               </div>
-              <p className="mt-1 text-xs font-medium">{entry.action}</p>
-              <p className="sf-muted mt-0.5 break-words text-[11px] leading-snug">{entry.reason}</p>
-            </Card>
-          ))}
-          {state.log.length > 30 && (
-            <p className="sf-muted text-[11px]">
-              Showing latest 30 of {state.log.length} entries.
-            </p>
-          )}
-        </div>
-      </aside>
-
-      {/* ------------------------------------------------ workspace */}
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-4 lg:px-8 lg:pb-6 lg:pt-6">
-        <div className="mx-auto w-full max-w-[1500px]">
-          <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--sf-border-soft)] pb-4">
-            <div>
-              <p className="sf-eyebrow">SkillForce</p>
-              <h1>Your career workspace</h1>
-              <p className="sf-muted">Review your profile, gaps, and plan.</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="hidden items-center gap-2 sm:flex">
+              <div>
+                <p className="sf-label">Target</p>
+                <p className="text-sm font-medium">{targetRole}</p>
+                <p className="text-xs text-[var(--sf-muted)]">{targetCompany}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <XPCounter value={state.gamification.xp} />
                 <StreakFlame streak={state.gamification.streak} />
                 <HeartsBar hearts={state.gamification.hearts} compact />
-                <LeagueBadge league={state.gamification.league} />
-              </span>
-              <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
-              <button
-                className="sf-btn px-3 py-1.5 text-xs"
-                onClick={() => void onLogout()}
-                aria-label="Log out of SkillForce"
-              >
+              </div>
+              <button className="sf-btn w-full" onClick={() => void onLogout()}>
+                <Icon name="logout" size={14} />
                 Log out
               </button>
             </div>
-          </header>
+          </div>
+        </div>
+      )}
 
+      <main className="pb-24 pt-5 lg:pb-10 lg:pt-7">
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 lg:px-10">
           {notice && (
             <div className="mb-4">
-              <Alert kind="success">{notice}</Alert>
+              <Alert kind="success" onClose={() => setNotice(null)}>
+                {notice}
+              </Alert>
             </div>
           )}
           {error && (
             <div className="mb-4">
-              <Alert kind="error">{error}</Alert>
+              <Alert kind="error" onClose={() => setError(null)}>
+                {error}
+              </Alert>
             </div>
           )}
 
           {!profileReady ? (
-            <>
-              <OnboardingTab
-                state={state}
-                userId={view.username}
-                onDone={(resp) => onProfileSaved(resp, true)}
-                clearFlash={clearFlash}
-              />
-            </>
+            <OnboardingTab
+              state={state}
+              userId={view.username}
+              onDone={(resp) => onProfileSaved(resp, true)}
+              clearFlash={clearFlash}
+            />
           ) : (
-            <div className="mt-1">
+            <div key={tab} className="sf-animate">
               {tab === "Dashboard" && (
                 <DashboardTab
                   state={state}
+                  onNavigate={navigate}
+                  onPracticeSkill={(skill) => openLearn(skill)}
                   onDone={(resp) => {
                     applyMutation(resp);
                     setNotice(null);
@@ -427,7 +486,9 @@ export default function AppShell({
                 />
               )}
               {tab === "Requirements" && <RequirementsTab state={state} />}
-              {tab === "Gap" && <GapTab state={state} />}
+              {tab === "Gap" && (
+                <GapTab state={state} onPracticeSkill={(skill) => openLearn(skill)} />
+              )}
               {tab === "Roadmap" && <RoadmapTab state={state} />}
               {tab === "Assessment" && (
                 <AssessmentTab
@@ -437,6 +498,16 @@ export default function AppShell({
                     setNotice(null);
                   }}
                   clearFlash={clearFlash}
+                />
+              )}
+              {tab === "Interview" && (
+                <InterviewTab
+                  state={state}
+                  onDone={(resp) => {
+                    applyMutation(resp);
+                    setNotice(null);
+                  }}
+                  onNavigate={navigate}
                 />
               )}
               {tab === "Mentor" && (
@@ -452,25 +523,40 @@ export default function AppShell({
               )}
             </div>
           )}
+
+          <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sf-border-soft)] pt-3">
+            <p className="sf-mono text-[9px] uppercase tracking-[0.14em] text-[var(--sf-faint)]">
+              SkillForce · Career ledger
+            </p>
+            <p className="sf-mono text-[9px] uppercase tracking-[0.14em] text-[var(--sf-faint)]">
+              {modeLabel} · built for legibility
+            </p>
+          </footer>
         </div>
       </main>
 
-      {/* ------------------------------------------------ mobile tab bar */}
       {profileReady && (
-        <nav className="sf-scroll fixed inset-x-0 bottom-0 z-20 flex gap-1 overflow-x-auto border-t border-[var(--sf-border-soft)] bg-[var(--sf-bg-2)] px-2 py-2 lg:hidden">
-          {TABS.map((item) => (
+        <nav className="sf-mobile-bar lg:hidden" aria-label="Primary navigation">
+          {PRIMARY_MOBILE.map((item) => (
             <button
               key={item}
+              type="button"
               onClick={() => handleNav(item)}
-              className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                tab === item
-                  ? "bg-[var(--sf-pill-bg)] text-[var(--sf-heading)]"
-                  : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
-              }`}
+              className={tab === item ? "is-active" : ""}
+              aria-current={tab === item ? "page" : undefined}
             >
-              {item}
+              <Icon name={TAB_ICONS[item]} size={17} />
+              {item === "Requirements" ? "Reqs" : item === "Catalogue" ? "Catalog" : item}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className={!PRIMARY_MOBILE.includes(tab) ? "is-active" : ""}
+          >
+            <Icon name="menu" size={17} />
+            More
+          </button>
         </nav>
       )}
     </div>

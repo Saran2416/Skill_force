@@ -1,330 +1,392 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import type { AppState, GapItem, Priority } from "../types";
 import {
-  Legend,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-} from "recharts";
-import { api } from "../api";
-import type { AppState, Priority, RadarData } from "../types";
-import { Alert, Card, Metric, Pill } from "../components/ui";
+  Alert,
+  Card,
+  EmptyState,
+  PageHeader,
+  Pill,
+  SectionHead,
+  Stat,
+} from "../components/ui";
+import { DumbbellChart, LevelScale } from "../components/charts";
+import { Icon } from "../components/icons";
 
-type Comparison = {
+const PRIORITY_LABEL: Record<Priority, string> = {
+  must: "Must have",
+  good: "Good to have",
+  bonus: "Bonus",
+};
+
+const PRIORITY_ORDER: Record<Priority, number> = { must: 0, good: 1, bonus: 2 };
+
+interface GapRow {
   skill: string;
   current: number;
   required: number;
   gap: number;
-  priority: Priority | null;
-};
-
-function TowerBar({ value, color }: { value: number; color: string }) {
-  return (
-    <div className="relative h-44 w-3.5 rounded-sm border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)]">
-      <div
-        className="absolute inset-x-0 bottom-0 rounded-sm transition-all duration-300"
-        style={{ height: `${Math.max(3, (value / 5) * 100)}%`, background: color, opacity: 0.85 }}
-      />
-    </div>
-  );
+  priority: Priority;
+  note: string;
 }
 
-export default function GapTab({ state }: { state: AppState }) {
+/** The distance between the profile and the role, read as a ladder. */
+export default function GapTab({
+  state,
+  onPracticeSkill,
+}: {
+  state: AppState;
+  onPracticeSkill?: (skill: string) => void;
+}) {
   const gap = state.gap;
-  const [radar, setRadar] = useState<RadarData | null>(null);
+  const requirements = state.requirements;
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get<RadarData>("/gap/radar")
-      .then((d) => {
-        if (!cancelled) setRadar(d);
-      })
-      .catch(() => {
-        if (!cancelled) setRadar(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [state]);
+  const rows = useMemo<GapRow[]>(() => {
+    if (!requirements) return [];
+    const gapIndex = new Map<string, GapItem>();
+    (gap?.gaps ?? []).forEach((item) => gapIndex.set(item.skill.trim().toLowerCase(), item));
+    const profileIndex = new Map(
+      state.profile.skills.map((item) => [item.name.trim().toLowerCase(), item.level]),
+    );
 
-  if (!gap) {
+    return requirements.requirements
+      .map((requirement) => {
+        const key = requirement.skill.trim().toLowerCase();
+        const recorded = gapIndex.get(key);
+        const current = recorded?.current ?? profileIndex.get(key) ?? 0;
+        return {
+          skill: requirement.skill,
+          current,
+          required: requirement.level_required,
+          gap: recorded?.gap ?? Math.max(0, requirement.level_required - current),
+          priority: (recorded?.priority ?? requirement.priority) as Priority,
+          note: requirement.note,
+        };
+      })
+      .sort((a, b) => {
+        const priority = PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+        if (priority !== 0) return priority;
+        return b.gap - a.gap || a.skill.localeCompare(b.skill);
+      });
+  }, [gap, requirements, state.profile.skills]);
+
+  if (!gap || !requirements) {
     return (
-      <Card className="p-5 text-sm">
-        No skill gap analysis available yet. Save your profile to compute gaps.
-      </Card>
+      <div className="space-y-5">
+        <PageHeader
+          kicker="Gap analysis"
+          title="Distance to the role."
+          description="The ledger compares your recorded levels with the role's requirements, weighted by how much the role depends on each skill."
+        />
+        <EmptyState title="No gap readout yet">
+          Save a target role in Profile to generate the requirement ladder.
+        </EmptyState>
+      </div>
     );
   }
 
-  const radarRows = (radar?.labels ?? []).map((label, i) => ({
-    skill: label,
-    current: radar?.current[i] ?? 0,
-    required: radar?.required[i] ?? 0,
-  }));
-  const source = radarRows.length > 0 ? radarRows : gap.gaps;
-  const comparison: Comparison[] = source.map((row) => {
-    const item = gap.gaps.find((g) => g.skill === row.skill);
-    return {
-      skill: row.skill,
-      current: row.current,
-      required: row.required,
-      gap: item?.gap ?? row.required - row.current,
-      priority: item?.priority ?? null,
-    };
-  });
+  const openGaps = rows.filter((row) => row.gap > 0);
   const active =
-    comparison.find((c) => c.skill === selectedSkill) ??
-    comparison.find((c) => c.gap > 0) ??
-    comparison[0] ??
+    rows.find((row) => row.skill === selectedSkill) ??
+    openGaps[0] ??
+    rows[0] ??
     null;
 
-  const priorityStyle: Record<Priority, { color: string; background: string }> = {
-    must: { color: "var(--sf-danger)", background: "var(--sf-danger-bg)" },
-    good: { color: "var(--sf-accent)", background: "var(--sf-pill-bg)" },
-    bonus: { color: "var(--sf-muted)", background: "var(--sf-surface-strong)" },
-  };
+  const mustGaps = openGaps.filter((row) => row.priority === "must");
+  const remainingLevels = openGaps.reduce((sum, row) => sum + row.gap, 0);
+  const maxGap = Math.max(1, ...openGaps.map((row) => row.gap));
+  const magnitude = [...openGaps].sort((a, b) => b.gap - a.gap || a.skill.localeCompare(b.skill));
 
   return (
-    <div className="sf-animate space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="sf-eyebrow">Gap Analysis</p>
-          <h2 className="sf-page-title">Skill Gap &amp; Readiness</h2>
-          <p className="sf-muted">Compare your current level with each requirement.</p>
-        </div>
-        <Pill>{comparison.filter((c) => c.gap > 0).length} gaps</Pill>
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        kicker="Gap analysis"
+        title="Distance to the role."
+        description={`Every requirement for ${requirements.role}${
+          requirements.company ? ` at ${requirements.company}` : ""
+        }, ordered by how far your profile sits from the bar.`}
+        meta={<Pill>{openGaps.length} open</Pill>}
+      />
 
-      {/* readouts */}
-      <div className="grid gap-4 md:grid-cols-[220px_1fr]">
-        <Card className="p-4">
-          <Metric label="Role Match" value={`${Number(gap.match_percent).toLocaleString()}%`} />
-        </Card>
-        <Alert kind="info">
-          Readiness is weighted by priority: <strong>must-have</strong> skills count three times,{" "}
-          <strong>good-to-have</strong> twice, and <strong>bonus</strong> once.
-        </Alert>
+      <div className="sf-stat-strip grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label="Role match"
+          value={`${Number(gap.match_percent).toLocaleString()}%`}
+          note="priority-weighted"
+          large
+        />
+        <Stat
+          label="Requirements met"
+          value={`${rows.length - openGaps.length}/${rows.length}`}
+          note={`${mustGaps.length} must-have gap${mustGaps.length === 1 ? "" : "s"} open`}
+        />
+        <Stat label="Open gaps" value={String(openGaps.length)} note="below the required level" />
+        <Stat
+          label="Levels to close"
+          value={String(remainingLevels)}
+          note="sum of missing levels"
+        />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-        {/* interactive towers */}
-        <Card className="min-w-0 p-4">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="sf-eyebrow">Skills</p>
-              <h3 className="sf-section-title">Current and Required</h3>
-            </div>
-            <div className="flex items-center gap-3 text-[10px] uppercase tracking-wider">
-              <span className="font-medium text-[var(--sf-accent)]">Current</span>
-              <span className="font-medium text-[var(--sf-danger)]">Required</span>
-            </div>
-          </div>
-
-          {comparison.length === 0 ? (
-            <p className="sf-muted text-sm">No comparison data available.</p>
+      <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+        <Card className="min-w-0 p-5">
+          <SectionHead
+            kicker="Requirement ladder"
+            title="Current versus required"
+            meta={
+              <span className="sf-mono text-[10px] text-[var(--sf-muted)]">
+                ordered by severity
+              </span>
+            }
+          />
+          {rows.length === 0 ? (
+            <EmptyState title="No requirements to compare" />
           ) : (
-            <div className="sf-scroll overflow-x-auto pb-2">
-              <div className="flex min-w-max gap-1">
-                {comparison.map((c) => {
-                  const isActive = active?.skill === c.skill;
-                  return (
-                    <button
-                      key={c.skill}
-                      onClick={() => setSelectedSkill(c.skill)}
-                      className={`flex w-16 shrink-0 flex-col items-center gap-1.5 rounded-md border p-2 transition ${
-                        isActive
-                          ? "border-[var(--sf-accent)] bg-[var(--sf-surface-strong)]"
-                          : "border-transparent hover:border-[var(--sf-border-soft)]"
-                      }`}
-                      aria-label={`Compare ${c.skill}: current ${c.current}, required ${c.required}`}
-                    >
-                      <div className="flex items-end gap-1.5">
-                        <div className="flex flex-col items-center gap-1">
-                          <span className="sf-mono text-[9px] text-[var(--sf-accent)]">{c.current}</span>
-                          <TowerBar value={c.current} color="var(--sf-accent)" />
-                        </div>
-                        <div className="flex flex-col items-center gap-1">
-                          <span className="sf-mono text-[9px] text-[var(--sf-danger)]">{c.required}</span>
-                          <TowerBar value={c.required} color="var(--sf-danger)" />
-                        </div>
-                      </div>
-                      <span className="sf-mono h-8 w-full overflow-hidden text-[9px] leading-tight text-[var(--sf-muted)]">
-                        {c.skill}
-                      </span>
-                    </button>
-                  );
-                })}
+            <div className="sf-scroll overflow-x-auto">
+              <div className="min-w-[18rem]">
+                <DumbbellChart
+                  items={rows.map((row) => ({
+                    label: row.skill,
+                    current: row.current,
+                    required: row.required,
+                    meta: PRIORITY_LABEL[row.priority],
+                  }))}
+                  selected={active?.skill ?? null}
+                  onSelect={setSelectedSkill}
+                  label="Current and required level by skill"
+                />
               </div>
             </div>
           )}
         </Card>
 
-        {/* selected comparison */}
-        <Card className="p-4">
-          <p className="sf-eyebrow">Skill detail</p>
-          <h3 className="sf-section-title">{active ? active.skill : "No skill selected"}</h3>
+        <Card className="min-w-0 p-5">
+          <SectionHead kicker="Selected requirement" title={active ? active.skill : "No selection"} />
           {active ? (
-            <>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <Metric label="Current" value={`${active.current}/5`} />
-                <Metric label="Required" value={`${active.required}/5`} />
-              </div>
-              <div className="mt-4 space-y-3">
-                {[
-                  { label: "Current", value: active.current, color: "var(--sf-accent)" },
-                  { label: "Required", value: active.required, color: "var(--sf-danger)" },
-                ].map((row) => (
-                  <div key={row.label}>
-                    <div className="flex justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-                      <span>{row.label}</span>
-                      <span>{row.value}/5</span>
-                    </div>
-                    <div className="mt-1 h-2 overflow-hidden rounded border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)]">
-                      <div
-                        className="h-full rounded transition-all duration-300"
-                        style={{ width: `${(row.value / 5) * 100}%`, background: row.color }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3">
+            <div>
+              <div className="flex items-end justify-between gap-3 border-b border-[var(--sf-border-soft)] pb-4">
                 <div>
-                  <p className="sf-eyebrow">Delta</p>
-                  <p
-                    className="sf-mono text-lg font-semibold"
-                    style={{ color: active.gap > 0 ? "var(--sf-danger)" : "var(--sf-success)" }}
-                  >
-                    {active.gap > 0 ? `-${active.gap}` : active.gap < 0 ? `+${-active.gap}` : "Met"}
+                  <p className="sf-eyebrow">Current level</p>
+                  <p className="sf-num text-3xl font-semibold leading-none text-[var(--sf-data)]">
+                    {active.current}
+                    <span className="text-base font-normal text-[var(--sf-faint)]">/5</span>
                   </p>
                 </div>
-                <div>
-                  <p className="sf-eyebrow">Priority</p>
-                  {active.priority ? (
-                    <span
-                      className="mt-1 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
-                      style={{
-                        background: priorityStyle[active.priority].background,
-                        color: priorityStyle[active.priority].color,
-                      }}
-                    >
-                      {active.priority}
-                    </span>
-                  ) : (
-                    <span className="sf-mono mt-1 inline-block text-xs text-[var(--sf-success)]">
-                      Satisfied
-                    </span>
-                  )}
+                <Icon name="arrowRight" size={18} className="mb-1 text-[var(--sf-faint)]" />
+                <div className="text-right">
+                  <p className="sf-eyebrow">Required</p>
+                  <p className="sf-num text-3xl font-semibold leading-none text-[var(--sf-accent)]">
+                    {active.required}
+                    <span className="text-base font-normal text-[var(--sf-faint)]">/5</span>
+                  </p>
                 </div>
               </div>
-            </>
-          ) : (
-            <p className="sf-muted mt-2 text-sm">Select a tower to inspect the comparison.</p>
-          )}
-        </Card>
-      </div>
 
-      {/* radar and strengths */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="min-w-0 p-4">
-          <p className="sf-eyebrow">Coverage</p>
-          <h3 className="sf-section-title mb-2">Current and Required</h3>
-          {radar && radarRows.length > 0 ? (
-            <div className="sf-scroll h-72 w-full overflow-x-auto">
-              <div className="h-full min-w-[320px]">
-                <ResponsiveContainer>
-                  <RadarChart data={radarRows} outerRadius="72%">
-                    <PolarGrid stroke="var(--sf-border)" />
-                    <PolarAngleAxis dataKey="skill" tick={{ fill: "var(--sf-muted)", fontSize: 10 }} />
-                    <PolarRadiusAxis
-                      domain={[0, 5]}
-                      ticks={[0, 1, 2, 3, 4, 5]}
-                      tick={{ fill: "var(--sf-muted)", fontSize: 10 }}
-                      axisLine={false}
-                    />
-                    <Radar
-                      name="Current"
-                      dataKey="current"
-                      stroke="var(--sf-accent)"
-                      strokeWidth={2}
-                      fill="var(--sf-accent)"
-                      fillOpacity={0.2}
-                    />
-                    <Radar
-                      name="Required"
-                      dataKey="required"
-                      stroke="var(--sf-danger)"
-                      strokeWidth={2}
-                      strokeDasharray="5 4"
-                      fill="var(--sf-danger)"
-                      fillOpacity={0.12}
-                    />
-                    <Legend />
-                  </RadarChart>
-                </ResponsiveContainer>
+              <div className="mt-3">
+                <LevelScale current={active.current} required={active.required} />
               </div>
+
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                <div>
+                  <dt className="sf-eyebrow">Priority</dt>
+                  <dd className="mt-1">
+                    <span
+                      className={`sf-status ${
+                        active.priority === "must"
+                          ? "sf-status-missing"
+                          : active.priority === "good"
+                            ? "sf-status-gap"
+                            : "sf-status-neutral"
+                      }`}
+                    >
+                      {PRIORITY_LABEL[active.priority]}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="sf-eyebrow">Distance</dt>
+                  <dd className="sf-mono mt-1 text-sm font-medium text-[var(--sf-heading)]">
+                    {active.gap > 0 ? `${active.gap} level${active.gap === 1 ? "" : "s"} short` : "Met"}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 border-t border-[var(--sf-border-soft)] pt-3">
+                <p className="sf-eyebrow">Why the role asks for it</p>
+                <p className="mt-1 text-[0.82rem] leading-relaxed text-[var(--sf-ink-2)]">
+                  {active.note || "No note was supplied for this requirement."}
+                </p>
+              </div>
+
+              {onPracticeSkill && (
+                <button
+                  className="sf-btn sf-btn-primary mt-4 w-full"
+                  onClick={() => onPracticeSkill(active.skill)}
+                >
+                  Practise {active.skill}
+                  <Icon name="arrowRight" size={13} />
+                </button>
+              )}
             </div>
           ) : (
-            <p className="sf-muted text-sm">No radar data available to chart.</p>
-          )}
-        </Card>
-
-        <Card className="p-4">
-          <h3 className="sf-section-title mb-3">Strengths</h3>
-          {gap.strengths.length > 0 ? (
-            <ul className="space-y-2 text-sm">
-              {gap.strengths.map((s) => (
-                <li key={s} className="text-[var(--sf-success)]">
-                  {s}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="sf-muted text-sm">No specific strengths detected yet.</p>
+            <p className="sf-muted text-sm">Select a requirement to inspect it.</p>
           )}
         </Card>
       </div>
 
-      {/* gap list */}
-      <Card className="p-4">
-        <p className="sf-eyebrow">Gaps</p>
-        <h3 className="sf-section-title mb-3">Skills to Work On</h3>
-        {gap.gaps.length > 0 ? (
-          <div className="space-y-2">
-            {gap.gaps.map((item) => (
-              <button
-                key={item.skill}
-                onClick={() => setSelectedSkill(item.skill)}
-                className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm transition ${
-                  active?.skill === item.skill
-                    ? "border-[var(--sf-accent)] bg-[var(--sf-surface-strong)]"
-                    : "border-[var(--sf-border-soft)] hover:border-[var(--sf-border)]"
-                }`}
-              >
-                <span className="font-medium">{item.skill}</span>
-                <span className="sf-mono text-xs text-[var(--sf-muted)]">
-                  {item.current}/5 to {item.required}/5
+      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+        <Card className="min-w-0 p-5">
+          <SectionHead
+            kicker="Gap magnitude"
+            title="Where the distance is largest"
+            meta={
+              <span className="sf-mono text-[10px] text-[var(--sf-muted)]">
+                {Math.min(8, magnitude.length)} of {magnitude.length} · full list below
+              </span>
+            }
+          />
+          {magnitude.length === 0 ? (
+            <p className="text-[0.84rem] font-medium text-[var(--sf-success)]">
+              No open gaps. Every requirement is at or above the bar.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-[minmax(90px,1fr)_minmax(90px,2fr)_40px] items-end gap-3 border-b border-[var(--sf-border)] pb-1">
+                <span className="sf-eyebrow">Skill</span>
+                <span className="sf-mono flex justify-between text-[9px] leading-none text-[var(--sf-faint)]">
+                  <span>0</span>
+                  <span>{maxGap} levels short</span>
                 </span>
-                <span
-                  className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
-                  style={{
-                    background: priorityStyle[item.priority].background,
-                    color: priorityStyle[item.priority].color,
-                  }}
-                >
-                  {item.priority}
-                </span>
-                <span className="sf-mono text-xs text-[var(--sf-danger)]">-{item.gap}</span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm font-medium text-[var(--sf-success)]">
+                <span className="sf-eyebrow text-right">Gap</span>
+              </div>
+              <div className="divide-y divide-[var(--sf-border-soft)] border-b border-[var(--sf-border-soft)]">
+                {magnitude.slice(0, 8).map((row) => (
+                  <button
+                    key={row.skill}
+                    type="button"
+                    onClick={() => setSelectedSkill(row.skill)}
+                    className={`grid w-full grid-cols-[minmax(90px,1fr)_minmax(90px,2fr)_40px] items-center gap-3 py-2.5 text-left transition hover:bg-[var(--sf-surface-strong)] ${
+                      active?.skill === row.skill ? "bg-[var(--sf-surface-strong)]" : ""
+                    }`}
+                    aria-label={`${row.skill}, ${row.gap} level${row.gap === 1 ? "" : "s"} short`}
+                  >
+                    <span className="min-w-0 truncate pl-1 text-[0.8rem] font-medium text-[var(--sf-heading)]">
+                      {row.skill}
+                    </span>
+                    <span className="sf-bar-track" aria-hidden="true">
+                      <span
+                        className="sf-bar-fill"
+                        style={{ width: `${(row.gap / maxGap) * 100}%`, background: "var(--sf-accent)" }}
+                      />
+                    </span>
+                    <span className="sf-mono text-right text-[0.72rem] font-medium text-[var(--sf-accent-ink)]">
+                      −{row.gap}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <p className="sf-mono mt-3 text-[9px] uppercase tracking-[0.12em] text-[var(--sf-faint)]">
+            A level is one step on the 1–5 scale
+          </p>
+        </Card>
+
+        <div className="space-y-5">
+          <Card className="p-5">
+            <SectionHead kicker="Strengths" title="Already at the bar" />
+            {gap.strengths.length > 0 ? (
+              <ul className="divide-y divide-[var(--sf-border-soft)] border-y border-[var(--sf-border-soft)]">
+                {gap.strengths.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5 py-2 text-[0.82rem] text-[var(--sf-ink-2)]">
+                    <Icon name="check" size={13} className="mt-1 shrink-0 text-[var(--sf-success)]" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="sf-muted text-sm">No strengths recorded yet.</p>
+            )}
+          </Card>
+
+          <Alert kind="info" title="How match is weighted">
+            Must-have requirements count three times, good-to-have twice, and bonus once. A single
+            missing must-have therefore moves readiness more than a bonus skill at the same level.
+          </Alert>
+        </div>
+      </div>
+
+      <Card className="min-w-0 p-5">
+        <SectionHead
+          kicker="Open gaps"
+          title="The work queue"
+          meta={<Pill>{openGaps.length} skills</Pill>}
+        />
+        {openGaps.length === 0 ? (
+          <p className="text-[0.84rem] font-medium text-[var(--sf-success)]">
             No skill gaps. You meet or exceed all role requirements.
           </p>
+        ) : (
+          <div className="sf-scroll overflow-x-auto">
+            <table className="sf-table">
+              <thead>
+                <tr>
+                  <th scope="col">Skill</th>
+                  <th scope="col">Priority</th>
+                  <th scope="col">Now → need</th>
+                  <th scope="col" className="hidden text-right sm:table-cell">
+                    <span className="hidden sm:inline">Levels </span>short
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {openGaps.map((row) => (
+                  <tr key={row.skill}>
+                    <td className="sf-cell-lead">{row.skill}</td>
+                    <td>
+                      <span
+                        className={`sf-status ${
+                          row.priority === "must"
+                            ? "sf-status-missing"
+                            : row.priority === "good"
+                              ? "sf-status-gap"
+                              : "sf-status-neutral"
+                        }`}
+                      >
+                        {PRIORITY_LABEL[row.priority]}
+                      </span>
+                    </td>
+                    <td className="sf-mono text-[0.74rem]">
+                      <span className="text-[var(--sf-data)]">{row.current}</span>
+                      <span className="px-1 text-[var(--sf-faint)]">→</span>
+                      <span className="font-medium text-[var(--sf-accent-ink)]">{row.required}</span>
+                      <span className="ml-1.5 text-[0.68rem] text-[var(--sf-accent-ink)] sm:hidden">
+                        (−{row.gap})
+                      </span>
+                    </td>
+                    <td className="sf-mono hidden text-right text-[0.74rem] font-medium text-[var(--sf-accent-ink)] sm:table-cell">
+                      −{row.gap}
+                    </td>
+                    <td className="text-right">
+                      {onPracticeSkill && (
+                        <button
+                          className="sf-btn sf-btn-ghost sf-btn-sm"
+                          onClick={() => onPracticeSkill(row.skill)}
+                          aria-label={`Practise ${row.skill}`}
+                        >
+                          <span className="hidden sm:inline">Practise</span>
+                          <Icon name="arrowUpRight" size={11} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>

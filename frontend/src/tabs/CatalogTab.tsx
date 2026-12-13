@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, apiErrorMessage } from "../api";
 import type { CatalogItem, CatalogResponse } from "../types";
-import { Alert, Card, Pill, Spinner } from "../components/ui";
+import { Alert, Card, EmptyState, PageHeader, Pill, Spinner } from "../components/ui";
+import { Icon } from "../components/icons";
 
 interface Props {
   clearFlash: () => void;
@@ -12,10 +13,10 @@ interface Props {
 
 type TypeFilter = "all" | "career" | "skill";
 
-const DIFFICULTY_STYLES: Record<string, string> = {
-  Beginner: "text-[var(--sf-success)]",
-  Intermediate: "text-[var(--sf-accent)]",
-  Advanced: "text-[var(--sf-danger)]",
+const TYPE_LABEL: Record<TypeFilter, string> = {
+  all: "Everything",
+  career: "Careers",
+  skill: "Skills",
 };
 
 export default function CatalogTab({
@@ -79,132 +80,140 @@ export default function CatalogTab({
   };
 
   return (
-    <div className="sf-animate space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="sf-eyebrow">Catalogue</p>
-          <h2 className="sf-page-title">Explore paths</h2>
-          <p className="sf-muted">Pick a career goal or practise a single skill.</p>
-        </div>
-        <div className="flex gap-2">
-          <Pill>{counts.careers} careers</Pill>
-          <Pill>{counts.skills} skills</Pill>
-        </div>
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        kicker="Catalogue"
+        title="Paths on file."
+        description="Career goals with their requirement sheets, or single skills you can practise straight away."
+        meta={
+          <>
+            <Pill>{counts.careers} careers in view</Pill>
+            <Pill>{counts.skills} skills in view</Pill>
+          </>
+        }
+      />
 
       {error && <Alert kind="error">{error}</Alert>}
 
-      <Card className="space-y-3 p-4">
-        <input
-          className="sf-input"
-          type="search"
-          placeholder="Search careers and skills..."
-          value={query}
-          aria-label="Search the catalogue"
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-md border border-[var(--sf-border-soft)] p-0.5">
+      <Card className="p-4">
+        <div className="relative">
+          <Icon
+            name="search"
+            size={15}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--sf-faint)]"
+          />
+          <input
+            className="sf-input pl-9"
+            type="search"
+            placeholder="Search careers and skills"
+            value={query}
+            aria-label="Search the catalogue"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-center gap-1" role="group" aria-label="Result type">
             {(["all", "career", "skill"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => setType(option)}
-                className={`rounded px-2.5 py-1 text-xs font-semibold capitalize transition ${
-                  type === option
-                    ? "bg-[var(--sf-pill-bg)] text-[var(--sf-heading)]"
-                    : "text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
-                }`}
+                aria-pressed={type === option}
+                className="sf-chip"
               >
-                {option === "all" ? "Everything" : `${option}s`}
+                {TYPE_LABEL[option]}
               </button>
             ))}
           </div>
-          <div className="sf-scroll ml-auto flex max-w-full gap-1 overflow-x-auto">
+          <span className="hidden h-4 w-px bg-[var(--sf-border-soft)] sm:block" />
+          <div className="flex max-w-full flex-wrap items-center gap-1">
+            <span className="sf-eyebrow mr-1 shrink-0">Category</span>
             {categories.map((name) => (
               <button
                 key={name}
                 type="button"
                 onClick={() => setCategory(name)}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                  category === name
-                    ? "border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] text-[var(--sf-heading)]"
-                    : "border-[var(--sf-border-soft)] text-[var(--sf-muted)] hover:text-[var(--sf-text)]"
-                }`}
+                aria-pressed={category === name}
+                className="sf-chip shrink-0"
               >
                 {name}
               </button>
             ))}
           </div>
+          <span className="ml-auto sf-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--sf-faint)]">
+            {loading ? "reading…" : `${items.length} results`}
+          </span>
         </div>
       </Card>
 
       {loading && !data ? (
-        <Spinner label="Loading catalogue..." />
+        <Spinner label="Loading the catalogue…" />
       ) : items.length === 0 ? (
-        <Card className="p-6 text-center">
-          <p className="text-sm font-semibold">No matches</p>
-          <p className="sf-muted mt-1 text-xs">Try a different search or category.</p>
-        </Card>
+        <EmptyState title="No matches">
+          Try a broader search, a different category, or clear the filters.
+        </EmptyState>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((item) => {
-            const isCurrent = item.type === "career" && item.target_role === currentRole;
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {items.map((item, index) => {
+            const isCurrent =
+              item.type === "career" &&
+              (item.target_role ?? item.title).trim().toLowerCase() ===
+                currentRole.trim().toLowerCase() &&
+              currentRole.trim().length > 0;
             return (
-              <Card key={item.id} className="flex flex-col p-4">
-                <div className="flex items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] text-xl">
-                    {item.emoji}
-                  </span>
+              <Card key={item.id} className="flex min-w-0 flex-col p-4">
+                <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <h3 className="sf-subsection-title truncate">{item.title}</h3>
-                      {isCurrent && <Pill>Current goal</Pill>}
-                    </div>
-                    <p className="sf-mono text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-                      {item.category} ·{" "}
-                      <span className={DIFFICULTY_STYLES[item.difficulty] ?? ""}>
-                        {item.difficulty}
-                      </span>
+                    <p className="sf-mono text-[0.58rem] uppercase tracking-[0.12em] text-[var(--sf-faint)]">
+                      {String(index + 1).padStart(2, "0")} · {item.category}
                     </p>
+                    <h3 className="sf-section-title mt-1">{item.title}</h3>
                   </div>
+                  <span className="sf-mono shrink-0 text-[0.58rem] uppercase tracking-[0.1em] text-[var(--sf-muted)]">
+                    {item.difficulty}
+                  </span>
                 </div>
 
-                <p className="sf-muted mt-2 text-xs leading-snug">{item.description}</p>
+                <p className="mt-2 text-[0.8rem] leading-relaxed text-[var(--sf-muted)]">
+                  {item.description}
+                </p>
 
                 {item.skills.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1">
+                  <div className="mt-3 flex flex-wrap gap-1">
                     {item.skills.slice(0, 5).map((skill) => (
-                      <span
-                        key={skill}
-                        className="rounded border border-[var(--sf-border-soft)] bg-[var(--sf-pill-bg)] px-1.5 py-0.5 text-[10px] text-[var(--sf-pill-text)]"
-                      >
+                      <span key={skill} className="sf-tag">
                         {skill}
                       </span>
                     ))}
                     {item.skills.length > 5 && (
-                      <span className="sf-mono self-center text-[10px] text-[var(--sf-muted)]">
+                      <span className="sf-mono self-center text-[0.6rem] text-[var(--sf-faint)]">
                         +{item.skills.length - 5}
                       </span>
                     )}
                   </div>
                 )}
 
-                <div className="mt-auto flex items-center justify-between gap-2 border-t border-[var(--sf-border-soft)] pt-3">
-                  <span className="sf-mono text-[10px] text-[var(--sf-muted)]">
-                    ~{item.estimated_hours}h · +{item.xp_reward} XP
+                <div className="mt-auto flex items-end justify-between gap-2 border-t border-[var(--sf-border-soft)] pt-3">
+                  <span className="sf-mono text-[0.6rem] uppercase tracking-[0.08em] text-[var(--sf-muted)]">
+                    ~{item.estimated_hours} h · +{item.xp_reward} XP
                   </span>
-                  <button
-                    className={`sf-btn px-3 py-1 text-xs ${item.type === "career" && !isCurrent ? "sf-btn-primary" : ""}`}
-                    disabled={busyId === item.id || isCurrent}
-                    onClick={() => void handleStart(item)}
-                  >
-                    {isCurrent
-                      ? "Active"
-                      : item.type === "career"
-                        ? "Set as goal"
-                        : "Practise"}
-                  </button>
+                  {isCurrent ? (
+                    <span className="sf-status sf-status-met">Active goal</span>
+                  ) : (
+                    <button
+                      className={`sf-btn sf-btn-sm ${item.type === "career" ? "sf-btn-primary" : ""}`}
+                      disabled={busyId === item.id}
+                      onClick={() => void handleStart(item)}
+                    >
+                      {busyId === item.id
+                        ? "Working…"
+                        : item.type === "career"
+                          ? "Set as goal"
+                          : "Practise"}
+                      <Icon name={item.type === "career" ? "target" : "arrowRight"} size={11} />
+                    </button>
+                  )}
                 </div>
               </Card>
             );
@@ -214,5 +223,3 @@ export default function CatalogTab({
     </div>
   );
 }
-
-

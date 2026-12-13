@@ -1,23 +1,52 @@
 import type { AppState, Priority } from "../types";
-import { Alert, Card, ConfidenceBadge, Metric, Pill } from "../components/ui";
+import {
+  Alert,
+  Card,
+  ConfidenceBadge,
+  EmptyState,
+  PageHeader,
+  Pill,
+  SectionHead,
+  Stat,
+} from "../components/ui";
+import { StackedBar } from "../components/charts";
+import { Icon } from "../components/icons";
 
-const PRIORITY: Record<Priority, { label: string; color: string; background: string }> = {
-  must: { label: "Must", color: "var(--sf-danger)", background: "var(--sf-danger-bg)" },
-  good: { label: "Good", color: "var(--sf-accent)", background: "var(--sf-pill-bg)" },
-  bonus: { label: "Bonus", color: "var(--sf-muted)", background: "var(--sf-surface-strong)" },
+const PRIORITY_LABEL: Record<Priority, string> = {
+  must: "Must have",
+  good: "Good to have",
+  bonus: "Bonus",
 };
 
-function LevelMeter({ level, color }: { level: number; color: string }) {
+const PRIORITY_COLOR: Record<Priority, string> = {
+  must: "var(--sf-accent)",
+  good: "var(--sf-data)",
+  bonus: "var(--sf-olive)",
+};
+
+function RequiredLevel({ level }: { level: number }) {
   return (
-    <div role="img" aria-label={`Level ${level} of 5`} className="flex gap-1">
-      {[0, 1, 2, 3, 4].map((i) => (
+    <span
+      className="inline-flex items-center gap-1"
+      role="img"
+      aria-label={`Required level ${level} of 5`}
+      title={`Required level ${level} of 5`}
+    >
+      {[1, 2, 3, 4, 5].map((step) => (
         <span
-          key={i}
-          className="h-2.5 w-3 rounded-[2px] border border-[var(--sf-border-soft)]"
-          style={{ background: i < level ? color : "transparent", opacity: i < level ? 0.85 : 1 }}
+          key={step}
+          className="h-2.5 w-2.5 rounded-[1px]"
+          style={{
+            background: step <= level ? "var(--sf-accent)" : "var(--sf-surface-muted)",
+            border:
+              step <= level
+                ? "1px solid var(--sf-accent)"
+                : "1px solid var(--sf-border-soft)",
+          }}
         />
       ))}
-    </div>
+      <span className="sf-mono ml-1.5 text-[0.68rem] text-[var(--sf-muted)]">{level}/5</span>
+    </span>
   );
 }
 
@@ -25,98 +54,110 @@ export default function RequirementsTab({ state }: { state: AppState }) {
   const req = state.requirements;
   if (!req) {
     return (
-      <Card className="p-5 text-sm">
-        No requirements available yet. Complete your profile to load role requirements.
-      </Card>
+      <div className="space-y-5">
+        <PageHeader
+          kicker="Requirements"
+          title="What the role asks for."
+          description="A verified or estimated reading of the skills, tools, and process attached to your target role."
+        />
+        <EmptyState title="No requirements loaded">
+          Save a target role in Profile to load its requirement sheet.
+        </EmptyState>
+      </div>
     );
   }
 
   const recommendations = state.recommendations ?? [];
-  const mustCount = req.requirements.filter((r) => r.priority === "must").length;
-  const total = Math.max(req.requirements.length, 1);
-  const groups: { key: Priority; label: string; count: number }[] = [
-    { key: "must", label: "Must have", count: mustCount },
-    {
-      key: "good",
-      label: "Good to have",
-      count: req.requirements.filter((r) => r.priority === "good").length,
-    },
-    {
-      key: "bonus",
-      label: "Bonus",
-      count: req.requirements.filter((r) => r.priority === "bonus").length,
-    },
-  ];
+  const groups = (["must", "good", "bonus"] as const).map((key) => ({
+    key,
+    label: PRIORITY_LABEL[key],
+    count: req.requirements.filter((item) => item.priority === key).length,
+  }));
+  const total = req.requirements.length;
+  const mustCount = groups[0].count;
 
   return (
-    <div className="sf-animate space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="sf-eyebrow">Requirements</p>
-          <h2 className="sf-page-title">Role Requirements</h2>
-          <p className="sf-muted">
-            {req.role} - {req.company || "Any Company"}
-          </p>
-        </div>
-        <ConfidenceBadge confidence={req.confidence} />
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        kicker="Requirement sheet"
+        title={req.role}
+        description={`${req.company || "Any company"} · ${total} skill${total === 1 ? "" : "s"}, ${req.tools.length} tool${req.tools.length === 1 ? "" : "s"}, and ${req.certs.length} credential${req.certs.length === 1 ? "" : "s"} on file.`}
+        meta={<ConfidenceBadge confidence={req.confidence} />}
+      />
+
+      <div className="sf-stat-strip grid-cols-2 lg:grid-cols-4">
+        <Stat label="Target role" value={req.role} note={req.company || "Any company"} />
+        <Stat
+          label="Requirements"
+          value={String(total)}
+          note={`${req.tools.length} tool${req.tools.length === 1 ? "" : "s"} · ${req.certs.length} cert${req.certs.length === 1 ? "" : "s"}`}
+        />
+        <Stat label="Must-have" value={String(mustCount)} note={`${Math.round((mustCount / Math.max(total, 1)) * 100)}% of the sheet`} />
+        <Stat
+          label="Interview stages"
+          value={String(req.interview_process.length)}
+          note={req.interview_process[0] || "Not listed"}
+        />
+      </div>
 
       {req.disclaimer && (
-        <Alert kind="info">
-          <strong>Disclaimer:</strong> {req.disclaimer}
+        <Alert kind="info" title="About this sheet">
+          {req.disclaimer}
         </Alert>
       )}
 
-      {/* readouts */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric label="Target Role" value={req.role} />
-        <Metric label="Company" value={req.company || "Any"} />
-        <Metric label="Requirements" value={String(req.requirements.length)} />
-        <Metric label="Must Have" value={String(mustCount)} />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-        {/* requirement matrix */}
-        <Card className="min-w-0 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="sf-eyebrow">Requirements</p>
-              <h3 className="sf-section-title">Skill Requirements</h3>
-            </div>
-            <Pill>{req.requirements.length} skills</Pill>
-          </div>
-          {req.requirements.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+      <div className="grid gap-5 xl:grid-cols-[1.7fr_1fr]">
+        <Card className="min-w-0 p-5">
+          <SectionHead
+            kicker="Skill requirements"
+            title="The matrix"
+            meta={<Pill>{total} skills</Pill>}
+          />
+          {total > 0 ? (
+            <div className="sf-scroll overflow-x-auto">
+              <table className="sf-table">
                 <thead>
-                  <tr className="border-b border-[var(--sf-border)] text-left">
-                    <th className="py-2 pr-3 sf-eyebrow">Skill</th>
-                    <th className="px-3 py-2 sf-eyebrow">Priority</th>
-                    <th className="px-3 py-2 sf-eyebrow">Required Level</th>
-                    <th className="pl-3 py-2 sf-eyebrow">Note</th>
+                  <tr>
+                    <th scope="col" className="w-8">#</th>
+                    <th scope="col">Skill</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col">Required level</th>
+                    <th scope="col" className="hidden md:table-cell">Note</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {req.requirements.map((r) => {
-                    const priority = PRIORITY[r.priority];
-                    return (
-                      <tr key={r.skill} className="border-b border-[var(--sf-border-soft)]">
-                        <td className="py-2 pr-3 font-medium">{r.skill}</td>
-                        <td className="px-3 py-2">
-                          <span
-                            className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
-                            style={{ background: priority.background, color: priority.color }}
-                          >
-                            {priority.label}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2">
-                          <LevelMeter level={r.level_required} color={priority.color} />
-                        </td>
-                        <td className="pl-3 py-2 text-[var(--sf-muted)]">{r.note}</td>
-                      </tr>
-                    );
-                  })}
+                  {req.requirements.map((item, index) => (
+                    <tr key={item.skill}>
+                      <td className="sf-mono text-[0.62rem] text-[var(--sf-faint)]">
+                        {String(index + 1).padStart(2, "0")}
+                      </td>
+                      <td className="sf-cell-lead">
+                        {item.skill}
+                        <span className="mt-0.5 block text-[0.7rem] leading-snug text-[var(--sf-muted)] md:hidden">
+                          {item.note || "—"}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`sf-status ${
+                            item.priority === "must"
+                              ? "sf-status-missing"
+                              : item.priority === "good"
+                                ? "sf-status-gap"
+                                : "sf-status-neutral"
+                          }`}
+                        >
+                          {PRIORITY_LABEL[item.priority]}
+                        </span>
+                      </td>
+                      <td>
+                        <RequiredLevel level={item.level_required} />
+                      </td>
+                      <td className="hidden max-w-[22rem] text-[0.78rem] leading-snug text-[var(--sf-muted)] md:table-cell">
+                        {item.note || "—"}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -125,42 +166,48 @@ export default function RequirementsTab({ state }: { state: AppState }) {
           )}
         </Card>
 
-        {/* priority and tags */}
-        <div className="space-y-4">
-          <Card className="p-4">
-            <p className="sf-eyebrow">Priority breakdown</p>
-            <h3 className="sf-section-title mb-3">Distribution</h3>
-            <div className="space-y-3">
-              {groups.map((group) => {
-                const color = PRIORITY[group.key].color;
-                return (
-                  <div key={group.key}>
-                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-                      <span style={{ color }}>{group.label}</span>
-                      <span>{group.count}</span>
-                    </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)]">
-                      <div
-                        className="h-full rounded"
-                        style={{ width: `${(group.count / total) * 100}%`, background: color }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+        <div className="space-y-5">
+          <Card className="p-5">
+            <SectionHead
+              kicker="Priority"
+              title="How the sheet is weighted"
+              meta={
+                <span className="sf-mono text-[10px] text-[var(--sf-muted)]">
+                  {total} skills
+                </span>
+              }
+            />
+            <StackedBar
+              segments={groups.map((group) => ({
+                label: group.label,
+                value: group.count,
+                color: PRIORITY_COLOR[group.key],
+              }))}
+              height={10}
+              showLegend={false}
+            />
+            <div className="mt-3 divide-y divide-[var(--sf-border-soft)] border-y border-[var(--sf-border-soft)]">
+              {groups.map((group) => (
+                <div key={group.key} className="flex items-center gap-2.5 py-2">
+                  <span className="sf-legend-dot" style={{ background: PRIORITY_COLOR[group.key] }} />
+                  <span className="text-[0.78rem] font-medium text-[var(--sf-heading)]">{group.label}</span>
+                  <span className="ml-auto sf-mono text-[0.72rem] text-[var(--sf-muted)]">
+                    {group.count} · {Math.round((group.count / Math.max(total, 1)) * 100)}%
+                  </span>
+                </div>
+              ))}
             </div>
+            <p className="mt-3 text-[0.72rem] leading-relaxed text-[var(--sf-muted)]">
+              Must-have skills count three times toward role match; good-to-have twice; bonus once.
+            </p>
           </Card>
 
-          <Card className="p-4">
-            <p className="sf-eyebrow">Tooling</p>
-            <h3 className="sf-section-title mb-3">Tools &amp; Technologies</h3>
+          <Card className="p-5">
+            <SectionHead kicker="Tooling" title="Tools & technologies" />
             {req.tools.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {req.tools.map((tool) => (
-                  <span
-                    key={tool}
-                    className="rounded border border-[var(--sf-border-soft)] bg-[var(--sf-pill-bg)] px-2 py-1 text-xs text-[var(--sf-pill-text)]"
-                  >
+                  <span key={tool} className="sf-tag">
                     {tool}
                   </span>
                 ))}
@@ -170,20 +217,17 @@ export default function RequirementsTab({ state }: { state: AppState }) {
             )}
           </Card>
 
-          <Card className="p-4">
-            <p className="sf-eyebrow">Credentials</p>
-            <h3 className="sf-section-title mb-3">Recommended Certifications</h3>
+          <Card className="p-5">
+            <SectionHead kicker="Credentials" title="Recommended certifications" />
             {req.certs.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
+              <ul className="divide-y divide-[var(--sf-border-soft)] border-y border-[var(--sf-border-soft)]">
                 {req.certs.map((cert) => (
-                  <span
-                    key={cert}
-                    className="rounded border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] px-2 py-1 text-xs"
-                  >
-                    {cert}
-                  </span>
+                  <li key={cert} className="flex items-start gap-2.5 py-2 text-[0.8rem] text-[var(--sf-ink-2)]">
+                    <Icon name="award" size={13} className="mt-0.5 shrink-0 text-[var(--sf-accent)]" />
+                    <span>{cert}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
               <p className="sf-muted text-sm">No specific certifications required.</p>
             )}
@@ -191,19 +235,17 @@ export default function RequirementsTab({ state }: { state: AppState }) {
         </div>
       </div>
 
-      {/* process and actions */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-4">
-          <p className="sf-eyebrow">Sequence</p>
-          <h3 className="sf-section-title mb-3">Interview Process</h3>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card className="min-w-0 p-5">
+          <SectionHead kicker="Sequence" title="Interview process" />
           {req.interview_process.length > 0 ? (
-            <ol className="space-y-3">
-              {req.interview_process.map((stage, i) => (
-                <li key={`${stage}-${i}`} className="flex gap-3">
-                  <span className="sf-mono grid h-6 w-6 shrink-0 place-items-center rounded border border-[var(--sf-border)] bg-[var(--sf-surface-strong)] text-[10px] text-[var(--sf-accent)]">
-                    {String(i + 1).padStart(2, "0")}
+            <ol className="divide-y divide-[var(--sf-border-soft)] border-y border-[var(--sf-border-soft)]">
+              {req.interview_process.map((stage, index) => (
+                <li key={`${stage}-${index}`} className="flex items-start gap-3 py-2.5">
+                  <span className="sf-mono w-7 shrink-0 pt-0.5 text-[0.66rem] font-medium text-[var(--sf-accent-ink)]">
+                    {String(index + 1).padStart(2, "0")}
                   </span>
-                  <span className="pt-0.5 text-sm">{stage}</span>
+                  <span className="text-[0.82rem] text-[var(--sf-ink-2)]">{stage}</span>
                 </li>
               ))}
             </ol>
@@ -212,28 +254,29 @@ export default function RequirementsTab({ state }: { state: AppState }) {
           )}
         </Card>
 
-        <Card className="p-4">
-          <p className="sf-eyebrow">Actions</p>
-          <h3 className="sf-section-title mb-3">Additional Recommendations</h3>
+        <Card className="min-w-0 p-5">
+          <SectionHead
+            kicker="Actions"
+            title="Worth doing next"
+            meta={
+              recommendations.length > 0 ? (
+                <span className="sf-mono text-[10px] text-[var(--sf-muted)]">
+                  {recommendations.reduce((sum, item) => sum + item.effort_hours, 0)} h total
+                </span>
+              ) : undefined
+            }
+          />
           {recommendations.length > 0 ? (
-            <div className="space-y-2">
-              {recommendations.map((rec, i) => (
-                <div
-                  key={`${rec.title}-${rec.type}-${i}`}
-                  className="rounded-md border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-3"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold">{rec.title}</p>
-                      <p className="sf-mono mt-0.5 text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-                        {rec.type.replaceAll("_", " ")}
-                      </p>
-                    </div>
-                    <span className="sf-mono shrink-0 text-[10px] text-[var(--sf-accent)]">
-                      {rec.effort_hours} h
+            <div className="divide-y divide-[var(--sf-border-soft)] border-y border-[var(--sf-border-soft)]">
+              {recommendations.map((rec, index) => (
+                <div key={`${rec.title}-${rec.type}-${index}`} className="py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-[0.84rem] font-medium text-[var(--sf-heading)]">{rec.title}</p>
+                    <span className="sf-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--sf-accent-ink)]">
+                      {rec.type.replaceAll("_", " ")} · {rec.effort_hours} h
                     </span>
                   </div>
-                  <p className="sf-muted mt-1.5 text-xs">{rec.why}</p>
+                  <p className="mt-1 text-[0.78rem] leading-relaxed text-[var(--sf-muted)]">{rec.why}</p>
                 </div>
               ))}
             </div>

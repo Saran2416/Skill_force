@@ -13,21 +13,23 @@ The frontend is a Vite + React + Tailwind app in `frontend/`; the backend is a F
 - Account-based profiles with optional skills; an empty skill list still produces a from-scratch roadmap.
 - Curated and AI-estimated role requirements with confidence labelling.
 - Skill-gap analysis with priority-weighted readiness scoring and interactive current-vs-required comparisons.
-- Dependency-map dashboard, requirement matrix, checkpoint timeline, and focused quiz/simulation UI in a unified dark control-plane theme.
+- Readiness dashboard, requirement matrix, current-vs-required gap ladder, checkpoint ledger, and focused quiz/simulation UI in a warm editorial "career ledger" theme with hand-built, labelled chart primitives.
 - Assessments that update skill levels, flag revision steps, and log agent activity.
 - Gamified learning loop: XP and levels, daily streaks, hearts, leagues, badges, notifications, and a daily goal.
 - Guided lessons that mix multiple-choice, fill-in-the-blank, pair matching, and step-ordering mini-games.
 - Career and skill catalogue with search plus one-click goal switching.
+- Voice mock interviews: record answers in any browser (server-side Whisper speech-to-text), hear questions and feedback spoken back (Edge neural voices with an offline `espeak-ng` fallback), then get deterministic scoring, XP and a saved session history.
 - Three-step onboarding wizard for new learners.
 - Mentor chat with contextual explanations of system changes.
 - SQLite persistence, offline mock mode by default, and optional live LLM providers.
 
 ## Tech Stack Used
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Recharts.
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, custom SVG chart primitives.
 - **Backend:** Python, FastAPI, Pydantic, Uvicorn.
 - **Data:** SQLite via `storage/db.py`, curated role/company data in `data/`.
 - **AI:** `contracts/llm.py` adapter for Anthropic Claude or OpenAI, with a deterministic offline mock.
+- **Speech:** `faster-whisper` for on-device transcription and Edge TTS (with `espeak-ng`) for narration, both behind `/api/interview/*` so voice works in every browser.
 - **Testing:** pytest and `npm run build` (TypeScript + Vite).
 
 ## How to Run the Project
@@ -45,6 +47,16 @@ cd frontend && npm run dev
 ```
 
 Open <http://localhost:5173> and click **Continue with demo account**. Windows setup, production mode, and API details are documented below.
+
+### Voice interview prerequisites
+
+Voice works after `pip install -r requirements.txt`, with no API key:
+
+- `faster-whisper` downloads a small English model (`tiny.en`, about 75 MB) on the first transcription and caches it under `~/.cache/huggingface`.
+- `ffmpeg` must be on the server's `PATH`; it decodes the browser's WebM (Chrome/Firefox) and MP4 (Safari) recordings.
+- Narration uses Edge neural voices when the network allows and falls back to the local `espeak-ng` binary offline.
+- Set `SKILLFORCE_WHISPER_MODEL` (for example `base.en` or `small.en`) for more accurate transcription.
+- If speech is unavailable, the interview still works with the editable text box.
 
 ## AI Tools Used & Their Contribution
 
@@ -166,6 +178,12 @@ The React app talks to a JSON API under `/api` (interactive docs at `/docs` when
 | GET | `/api/catalog` | Search careers and skills (`q`, `category`, `type` filters) |
 | GET | `/api/lessons` `/api/lessons/next` `/api/lessons/{id}` | Lesson catalogue, recommendation, and detail |
 | POST | `/api/games/submit` | Grade a lesson attempt and award XP/hearts |
+| GET | `/api/interview/voice` | Speech capabilities (STT/TTS availability, voices, limits) |
+| GET | `/api/interview/sessions` | Saved mock-interview sessions with scores and XP |
+| POST | `/api/interview/start` | Start a role-seeded mock interview |
+| POST | `/api/interview/answer` | Grade one answer, award XP, and return feedback |
+| POST | `/api/interview/speak` | Text-to-speech: returns an audio clip for narration |
+| POST | `/api/interview/transcribe` | Speech-to-text: accepts a recorded clip as the raw request body |
 | POST | `/api/mentor/chat` | Mentor chat turn (returns the reply) |
 | GET | `/api/dashboard` | Dashboard read model (pure logic) |
 | GET | `/api/gap/radar` | Radar chart data (current vs. required) |

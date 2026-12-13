@@ -10,12 +10,20 @@ import type {
   LessonRecommendation,
   MutationResponse,
 } from "../types";
-import { Alert, Card, Metric, Pill } from "../components/ui";
-import { ProgressBar } from "../components/inputs";
+import {
+  Alert,
+  Card,
+  PageHeader,
+  Pill,
+  SectionHead,
+  Spinner,
+  Stat,
+} from "../components/ui";
+import { RingGauge, SegmentRail } from "../components/charts";
 import { HeartsBar, StreakFlame, XPCounter } from "../components/gamification";
-import Confetti from "../components/Confetti";
 import { GameRenderer, hasAnswer, isAnswerCorrect } from "../components/games";
 import type { GameFeedback } from "../components/games";
+import { Icon } from "../components/icons";
 
 interface Props {
   state: AppState;
@@ -39,12 +47,11 @@ function formatAnswer(question: LessonQuestion): string {
   return "See the explanation.";
 }
 
-export default function LearnTab({
-  state,
-  onDone,
-  onNavigate,
-  initialSkill,
-}: Props) {
+function difficultyLabel(level: number): string {
+  return level === 1 ? "Beginner" : level === 2 ? "Intermediate" : "Advanced";
+}
+
+export default function LearnTab({ state, onDone, onNavigate, initialSkill }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [recommendation, setRecommendation] = useState<LessonRecommendation | null>(null);
@@ -62,7 +69,15 @@ export default function LearnTab({
   const current = lesson?.questions[index] ?? null;
   const currentAnswer = current ? answers[current.id] : undefined;
   const answered = hasAnswer(currentAnswer);
-  const progress = total > 0 ? (index / total) * 100 : 0;
+  const answeredCount = lesson
+    ? lesson.questions.filter((question) => hasAnswer(answers[question.id])).length
+    : 0;
+  const questionStates = lesson
+    ? lesson.questions.map((question, questionIndex) => {
+        if (questionIndex === index) return "current" as const;
+        return hasAnswer(answers[question.id]) ? ("done" as const) : ("todo" as const);
+      })
+    : [];
 
   const resetRun = useCallback(
     (next: Lesson) => {
@@ -191,11 +206,8 @@ export default function LearnTab({
 
   if (phase === "loading") {
     return (
-      <div className="sf-animate flex min-h-[50vh] items-center justify-center">
-        <Card className="p-6 text-center">
-          <p className="sf-eyebrow">Learning</p>
-          <p className="mt-2 text-sm font-semibold">Loading your next lesson...</p>
-        </Card>
+      <div className="flex min-h-[46vh] items-center justify-center">
+        <Spinner label="Choosing your next lesson…" />
       </div>
     );
   }
@@ -213,41 +225,83 @@ export default function LearnTab({
 
   if (phase === "complete" && completion) {
     return (
-      <div className="sf-animate relative mx-auto max-w-xl space-y-5 py-6 text-center">
-        <Confetti active />
-        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full border-2 border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] text-4xl">
-          🏆
-        </div>
-        <div>
-          <p className="sf-eyebrow">Lesson complete</p>
-          <h2 className="sf-page-title mt-1">{lesson?.title ?? "Great work!"}</h2>
-          <p className="sf-muted">{completion.skill}</p>
+      <div className="mx-auto max-w-3xl space-y-6 py-4">
+        <div className="flex items-start gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center border border-[var(--sf-accent)] bg-[var(--sf-accent-soft)] text-[var(--sf-accent-ink)]">
+            <Icon name="award" size={24} />
+          </span>
+          <div className="min-w-0">
+            <p className="sf-kicker mb-1">Lesson complete</p>
+            <h2 className="sf-page-title">{lesson?.title ?? "Lesson logged"}</h2>
+            <p className="sf-muted mt-1">{completion.skill}</p>
+          </div>
         </div>
 
-        <Card className="space-y-4 p-5">
-          <XPCounter value={completion.xp_gained} label="XP earned" />
-          <div className="grid grid-cols-3 gap-3">
-            <Metric label="Correct" value={`${completion.correct_count}/${completion.total}`} />
-            <Metric label="Best streak" value={`${completion.max_streak}`} />
-            <Metric label="Hearts" value={`${completion.hearts_remaining}/5`} />
-          </div>
-          <div className="flex items-center justify-center gap-4">
-            <StreakFlame streak={completion.streak} />
-            {completion.level_up && <Pill>Level {completion.level}!</Pill>}
-          </div>
-          {completion.new_badges.length > 0 && (
-            <div className="border-t border-[var(--sf-border-soft)] pt-3">
-              <p className="sf-eyebrow mb-2">New badges</p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {completion.new_badges.map((badge) => (
-                  <Pill key={badge}>🏅 {badge}</Pill>
-                ))}
+        <div className="sf-stat-strip grid-cols-2 sm:grid-cols-4">
+          <Stat label="XP earned" value={`+${completion.xp_gained}`} note="written to the ledger" large />
+          <Stat
+            label="Accuracy"
+            value={`${completion.total > 0 ? Math.round((completion.correct_count / completion.total) * 100) : 0}%`}
+            note={`${completion.correct_count} of ${completion.total} correct`}
+          />
+          <Stat label="Best streak" value={String(completion.max_streak)} note="in a row" />
+          <Stat
+            label="Hearts"
+            value={`${completion.hearts_remaining}/${state.gamification.hearts_max ?? 5}`}
+            note="remaining"
+          />
+        </div>
+
+        <Card className="p-5">
+          <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
+            <RingGauge
+              parts={[
+                {
+                  label: "Correct",
+                  value: completion.correct_count,
+                  color: "var(--sf-success)",
+                },
+                {
+                  label: "Missed",
+                  value: Math.max(completion.total - completion.correct_count, 0),
+                  color: "var(--sf-accent)",
+                },
+              ]}
+              centerValue={`${completion.correct_count}/${completion.total}`}
+              centerLabel="correct"
+              size={148}
+              thickness={12}
+            />
+            <div>
+              <div className="flex flex-wrap items-center gap-5">
+                <XPCounter value={state.gamification.xp} />
+                <StreakFlame streak={completion.streak} />
+                <HeartsBar hearts={completion.hearts_remaining} max={state.gamification.hearts_max ?? 5} />
+                {completion.level_up && <Pill>Level {completion.level}</Pill>}
               </div>
+              <p className="mt-3 max-w-prose text-[0.8rem] leading-relaxed text-[var(--sf-muted)]">
+                {completion.total > 0 && completion.correct_count === completion.total
+                  ? "A clean sweep. The next lesson will build on this skill."
+                  : "Each missed question is queued for revision — the roadmap will resurface it."}
+              </p>
+              {completion.new_badges.length > 0 && (
+                <div className="mt-4 border-t border-[var(--sf-border-soft)] pt-3">
+                  <p className="sf-eyebrow mb-2">New badges</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {completion.new_badges.map((badge) => (
+                      <span key={badge} className="sf-pill">
+                        <Icon name="award" size={11} />
+                        {badge}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </Card>
 
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             className="sf-btn sf-btn-primary"
             onClick={() => {
@@ -256,6 +310,7 @@ export default function LearnTab({
             }}
           >
             Practise another lesson
+            <Icon name="arrowRight" size={13} />
           </button>
           <button className="sf-btn" onClick={() => onNavigate("Dashboard")}>
             Back to dashboard
@@ -267,18 +322,21 @@ export default function LearnTab({
 
   if (phase === "empty" || !lesson || !current) {
     return (
-      <div className="sf-animate space-y-4">
-        <header>
-          <p className="sf-eyebrow">Learning</p>
-          <h2 className="sf-page-title">Lessons</h2>
-          <p className="sf-muted">{recommendation?.reasoning ?? "Pick a skill to start learning."}</p>
-        </header>
+      <div className="space-y-6">
+        <PageHeader
+          kicker="Learning"
+          title="Lessons, matched to the gap."
+          description={recommendation?.reasoning ?? "Pick a skill to start a short, scored lesson."}
+        />
         <Card className="p-5">
-          <p className="text-sm font-semibold">No lesson matched your plan yet.</p>
-          <p className="sf-muted mt-1 text-xs">Choose a skill below to practise.</p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <SectionHead kicker="No match" title="Nothing queued for this plan yet" />
+          <p className="text-[0.84rem] leading-relaxed text-[var(--sf-muted)]">
+            Choose one of the skills below to practise directly, or set a target role in Profile to
+            let the planner recommend lessons automatically.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-1.5">
             {alternatives.map((skill) => (
-              <button key={skill} className="sf-btn" onClick={() => void loadNext(skill)}>
+              <button key={skill} className="sf-chip" onClick={() => void loadNext(skill)}>
                 {skill}
               </button>
             ))}
@@ -288,23 +346,33 @@ export default function LearnTab({
     );
   }
 
+  const isLast = index + 1 >= total;
+
   return (
-    <div className="sf-animate space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="sf-eyebrow">Learning</p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--sf-border)] pb-4">
+        <div className="min-w-0">
+          <p className="sf-kicker mb-1.5">Lesson · {lesson.skill}</p>
           <h2 className="sf-page-title">{lesson.title}</h2>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <Pill>{lesson.skill}</Pill>
-            <span className="sf-mono text-[11px] text-[var(--sf-muted)]">
-              {lesson.estimated_minutes} min · {lesson.difficulty === 1 ? "Beginner" : lesson.difficulty === 2 ? "Intermediate" : "Advanced"}
+          {lesson.description && (
+            <p className="mt-1.5 max-w-prose text-[0.84rem] leading-relaxed text-[var(--sf-muted)]">
+              {lesson.description}
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Pill>{difficultyLabel(lesson.difficulty)}</Pill>
+            <span className="sf-mono text-[0.64rem] uppercase tracking-[0.1em] text-[var(--sf-muted)]">
+              {lesson.estimated_minutes} min · +{lesson.xp_reward} XP
+            </span>
+            <span className="sf-mono text-[0.64rem] uppercase tracking-[0.1em] text-[var(--sf-muted)]">
+              {recommendation?.reasoning ?? ""}
             </span>
           </div>
         </div>
         <div className="flex items-center gap-4">
           <HeartsBar hearts={hearts} />
           <button
-            className="sf-btn px-3 py-1.5 text-xs"
+            className="sf-btn sf-btn-sm"
             onClick={() => {
               setFeedback(null);
               setIndex(0);
@@ -316,21 +384,22 @@ export default function LearnTab({
             New lesson
           </button>
         </div>
-      </header>
+      </div>
 
-      <div className="flex items-center gap-3">
-        <div className="flex-1">
-          <div className="mb-1 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-            <span>
-              Question {Math.min(index + 1, total)} of {total}
-            </span>
-            <span>+{lesson.xp_reward} XP</span>
-          </div>
-          <ProgressBar
-            value={progress}
-            label={`Lesson progress: question ${Math.min(index + 1, total)} of ${total}`}
-          />
+      <div>
+        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+          <span className="sf-mono text-[0.64rem] uppercase tracking-[0.1em] text-[var(--sf-muted)]">
+            Question {Math.min(index + 1, total)} of {total}
+          </span>
+          <span className="sf-mono text-[0.64rem] uppercase tracking-[0.1em] text-[var(--sf-faint)]">
+            {answeredCount} answered ·{" "}
+            {feedback ? (feedback.isCorrect ? "Correct" : "Review") : "Awaiting answer"}
+          </span>
         </div>
+        <SegmentRail
+          states={questionStates}
+          label={`Lesson questions: ${answeredCount} of ${total} answered`}
+        />
       </div>
 
       {error && <Alert kind="error">{error}</Alert>}
@@ -338,15 +407,18 @@ export default function LearnTab({
       {lesson.content && (
         <Card className="p-4">
           <button
-            className="flex w-full items-center justify-between text-left"
+            className="flex w-full items-center justify-between gap-2 text-left"
             onClick={() => setShowNotes((prev) => !prev)}
             aria-expanded={showNotes}
           >
-            <span className="sf-subsection-title">Lesson notes</span>
-            <span className="sf-mono text-[10px] text-[var(--sf-muted)]">{showNotes ? "Hide" : "Show"}</span>
+            <span className="sf-eyebrow">Lesson notes</span>
+            <span className="flex items-center gap-1 sf-mono text-[0.6rem] uppercase tracking-[0.1em] text-[var(--sf-muted)]">
+              {showNotes ? "Hide" : "Show"}
+              <Icon name={showNotes ? "chevronDown" : "chevronRight"} size={11} />
+            </span>
           </button>
           {showNotes && (
-            <pre className="mt-3 whitespace-pre-wrap border-t border-[var(--sf-border-soft)] pt-3 font-mono text-[12px] leading-relaxed text-[var(--sf-muted)]">
+            <pre className="mt-3 whitespace-pre-wrap border-t border-[var(--sf-border-soft)] pt-3 font-sans text-[0.82rem] leading-relaxed text-[var(--sf-ink-2)]">
               {lesson.content}
             </pre>
           )}
@@ -355,7 +427,15 @@ export default function LearnTab({
 
       <Card className="p-5">
         {current.type !== "fill_blank" && (
-          <p className="mb-4 text-base font-semibold leading-snug">{current.prompt}</p>
+          <p className="mb-4 text-[1rem] font-medium leading-snug text-[var(--sf-heading)]">
+            {current.prompt}
+          </p>
+        )}
+        {current.hint && phase === "playing" && !answered && (
+          <p className="mb-4 text-[0.74rem] leading-relaxed text-[var(--sf-faint)]">
+            <span className="sf-eyebrow mr-2">Hint</span>
+            {current.hint}
+          </p>
         )}
         <GameRenderer
           key={current.id}
@@ -368,46 +448,45 @@ export default function LearnTab({
       </Card>
 
       {phase === "feedback" && feedback && (
-        <Card className="p-4">
-          <div
-            className="rounded-lg border px-4 py-3"
-            style={{
-              borderColor: feedback.isCorrect ? "var(--sf-success)" : "var(--sf-danger)",
-              background: feedback.isCorrect ? "var(--sf-success-bg)" : "var(--sf-danger-bg)",
-            }}
+        <div
+          role="status"
+          aria-live="polite"
+          className={`border px-4 py-3 ${
+            feedback.isCorrect
+              ? "border-[#cfe0d5] bg-[var(--sf-success-bg)]"
+              : "border-[#eed1ca] bg-[var(--sf-danger-bg)]"
+          }`}
+        >
+          <p
+            className="flex items-center gap-1.5 text-[0.84rem] font-semibold"
+            style={{ color: feedback.isCorrect ? "var(--sf-success)" : "var(--sf-danger)" }}
           >
-            <p
-              className="text-sm font-semibold"
-              style={{ color: feedback.isCorrect ? "var(--sf-success)" : "var(--sf-danger)" }}
-            >
-              {feedback.isCorrect ? "Correct!" : "Not quite right"}
+            <Icon name={feedback.isCorrect ? "check" : "close"} size={14} />
+            {feedback.isCorrect ? "Correct" : "Not quite"}
+          </p>
+          <p className="mt-1 text-[0.82rem] leading-relaxed text-[var(--sf-ink-2)]">
+            {current.explanation ||
+              (feedback.isCorrect ? "Nice work." : "Review the explanation and keep going.")}
+          </p>
+          {!feedback.isCorrect && (
+            <p className="mt-2 text-[0.72rem] text-[var(--sf-muted)]">
+              Answer:{" "}
+              <span className="sf-mono text-[var(--sf-text)]">{formatAnswer(current)}</span>
             </p>
-            <p className="mt-1 text-sm">{current.explanation || (feedback.isCorrect ? "Nice work." : "Review the explanation and keep going.")}</p>
-            {!feedback.isCorrect && (
-              <p className="sf-muted mt-2 text-xs">
-                Answer: <span className="font-mono text-[var(--sf-text)]">{formatAnswer(current)}</span>
-              </p>
-            )}
-          </div>
-        </Card>
+          )}
+        </div>
       )}
 
       <div className="flex flex-wrap gap-2">
         {phase === "playing" ? (
-          <button
-            className="sf-btn sf-btn-primary flex-1"
-            disabled={!answered}
-            onClick={handleCheck}
-          >
+          <button className="sf-btn sf-btn-primary flex-1" disabled={!answered} onClick={handleCheck}>
             Check answer
+            <Icon name="check" size={13} />
           </button>
         ) : (
-          <button
-            className="sf-btn sf-btn-primary flex-1"
-            disabled={busy}
-            onClick={handleContinue}
-          >
-            {busy ? "Scoring..." : index + 1 >= total ? "See results" : "Continue"}
+          <button className="sf-btn sf-btn-primary flex-1" disabled={busy} onClick={handleContinue}>
+            {busy ? "Scoring…" : isLast ? "See results" : "Continue"}
+            <Icon name="arrowRight" size={13} />
           </button>
         )}
         <button className="sf-btn" onClick={() => onNavigate("Dashboard")}>
@@ -416,19 +495,39 @@ export default function LearnTab({
       </div>
 
       {heartsModal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
-          <Card className="w-full max-w-sm space-y-4 p-6 text-center">
-            <div className="text-4xl" aria-hidden="true">💔</div>
-            <h3 className="sf-section-title">Out of hearts!</h3>
-            <p className="sf-muted text-sm">
-              Take a breath, refill your hearts, and try the lesson again.
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-[rgba(22,22,19,0.55)] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="hearts-title"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setHeartsModal(false);
+          }}
+        >
+          <Card className="w-full max-w-sm p-6 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center border border-[var(--sf-danger)] bg-[var(--sf-danger-bg)] text-[var(--sf-danger)]">
+              <Icon name="heart" size={22} />
+            </span>
+            <h3 id="hearts-title" className="sf-section-title mt-4">
+              Out of hearts
+            </h3>
+            <p className="sf-muted mt-1.5 text-[0.82rem]">
+              Take a breath, refill your hearts, and run the lesson again.
             </p>
-            <div className="flex gap-2">
-              <button className="sf-btn flex-1" onClick={() => setHeartsModal(false)}>
+            <div className="mt-5 flex gap-2">
+              <button
+                className="sf-btn flex-1"
+                onClick={() => setHeartsModal(false)}
+                autoFocus
+              >
                 Keep looking
               </button>
-              <button className="sf-btn sf-btn-primary flex-1" disabled={busy} onClick={() => void refillHearts()}>
-                Refill & retry
+              <button
+                className="sf-btn sf-btn-primary flex-1"
+                disabled={busy}
+                onClick={() => void refillHearts()}
+              >
+                Refill &amp; retry
               </button>
             </div>
           </Card>

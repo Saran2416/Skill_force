@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, apiErrorMessage } from "../api";
 import type { AppState, Quiz, ScoreResponse, ScoreResult } from "../types";
-import { Alert, Card, Metric, Pill } from "../components/ui";
-import { ProgressBar, Select } from "../components/inputs";
+import {
+  Alert,
+  Card,
+  EmptyState,
+  PageHeader,
+  Pill,
+  SectionHead,
+  Stat,
+} from "../components/ui";
+import { Select } from "../components/inputs";
+import { LevelScale, ProgressRail } from "../components/charts";
+import { Icon } from "../components/icons";
 
 interface Props {
   state: AppState;
@@ -13,10 +23,10 @@ interface Props {
 export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
   const candidateSkills = useMemo(() => {
     const names: string[] = [];
-    state.profile.skills.forEach((s) => names.push(s.name));
-    state.requirements?.requirements.forEach((r) => names.push(r.skill));
-    state.roadmap?.steps.forEach((s) => names.push(s.skill));
-    const unique = [...new Set(names.map((s) => s.trim()).filter(Boolean))];
+    state.profile.skills.forEach((skill) => names.push(skill.name));
+    state.requirements?.requirements.forEach((item) => names.push(item.skill));
+    state.roadmap?.steps.forEach((step) => names.push(step.skill));
+    const unique = [...new Set(names.map((name) => name.trim()).filter(Boolean))];
     return unique.length > 0 ? unique : ["Python", "SQL", "JavaScript", "HTML"];
   }, [state.profile.skills, state.requirements?.requirements, state.roadmap?.steps]);
 
@@ -36,7 +46,7 @@ export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
 
   const currentLevel = (() => {
     const target = skill.trim().toLowerCase();
-    return state.profile.skills.find((s) => s.name.trim().toLowerCase() === target)?.level ?? 0;
+    return state.profile.skills.find((item) => item.name.trim().toLowerCase() === target)?.level ?? 0;
   })();
 
   const quizMatchesSelection =
@@ -45,9 +55,9 @@ export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
     quizSkill !== null &&
     quizSkill.trim().toLowerCase() === skill.trim().toLowerCase();
 
-  const flash = (msg: string | null) => {
+  const flash = (message: string | null) => {
     clearFlash();
-    setError(msg);
+    setError(message);
   };
 
   const generateQuiz = async () => {
@@ -96,7 +106,7 @@ export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
     flash(null);
     setBusy("submit");
     try {
-      const ordered = quiz.questions.map((q) => answers[q.id] ?? 0);
+      const ordered = quiz.questions.map((question) => answers[question.id] ?? 0);
       const resp = await api.post<ScoreResponse>("/assessment/quiz/submit", {
         quiz,
         answers: ordered,
@@ -114,197 +124,286 @@ export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
     }
   };
 
-  const showFeedback = lastResult !== null;
   const totalQuestions = quiz?.questions.length ?? 0;
   const answeredCount = quiz
-    ? quiz.questions.filter((q) => answers[q.id] !== undefined).length
+    ? quiz.questions.filter((question) => answers[question.id] !== undefined).length
     : 0;
   const allAnswered = quiz !== null && totalQuestions > 0 && answeredCount === totalQuestions;
   const currentQuestion = quiz?.questions[Math.min(questionIndex, Math.max(totalQuestions - 1, 0))];
 
   return (
-    <div className="sf-animate space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="sf-eyebrow">Assessment</p>
-          <h2 className="sf-page-title">Assessments</h2>
-          <p className="sf-muted">Take a quiz or enter a score for a skill.</p>
-        </div>
-        <Pill>{candidateSkills.length} skills available</Pill>
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        kicker="Assessment"
+        title="Evidence, not guesswork."
+        description="Test a skill with five questions, or record a known score. Every result updates the ledger, the route, and the match."
+        meta={<Pill>{candidateSkills.length} skills on file</Pill>}
+      />
+
+      <div className="sf-stat-strip grid-cols-2 lg:grid-cols-4">
+        <Stat label="Selected skill" value={skill} note={`current level ${currentLevel}/5`} />
+        <Stat
+          label="Assessments taken"
+          value={String(state.scores.length)}
+          note={state.scores.length > 0 ? "attempts recorded" : "no evidence yet"}
+        />
+        <Stat
+          label="Average score"
+          value={
+            state.scores.length > 0
+              ? `${Math.round(
+                  state.scores.reduce((sum, item) => sum + item.score_percent, 0) /
+                    state.scores.length,
+                )}%`
+              : "—"
+          }
+          note="across all attempts"
+        />
+        <Stat
+          label="Pass line"
+          value="70%"
+          note="below flags a revision step"
+        />
+      </div>
 
       {error && <Alert kind="error">{error}</Alert>}
 
-      {/* target selection */}
       <Card className="p-4">
-        <div className="grid items-end gap-4 md:grid-cols-[2fr_1fr_1fr]">
+        <div className="grid items-end gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div>
-            <label className="sf-label">Select Skill to Assess</label>
+            <label className="sf-label" htmlFor="assessment-skill">
+              Skill to assess
+            </label>
             <Select
+              id="assessment-skill"
               value={skill}
-              onChange={(v) => {
-                setSkill(v);
+              onChange={(value) => {
+                setSkill(value);
                 flash(null);
               }}
               options={candidateSkills}
-              ariaLabel="Select Skill to Assess"
+              ariaLabel="Select skill to assess"
             />
           </div>
-          <Metric label="Current Level" value={`${currentLevel}/5`} />
-          <Metric label="Quiz Status" value={quiz ? (quizMatchesSelection ? "Ready" : "Switch skill") : "Idle"} />
+          <div>
+            <p className="sf-eyebrow">Current level</p>
+            <p className="sf-num mt-1 text-lg font-semibold leading-none text-[var(--sf-heading)]">
+              {currentLevel}
+              <span className="text-sm font-normal text-[var(--sf-faint)]">/5</span>
+            </p>
+          </div>
+          <div>
+            <p className="sf-eyebrow">Quiz status</p>
+            <p className="mt-1.5">
+              <span
+                className={`sf-status ${
+                  quiz ? (quizMatchesSelection ? "sf-status-gap" : "sf-status-neutral") : "sf-status-neutral"
+                }`}
+              >
+                {quiz ? (quizMatchesSelection ? "Ready" : "Other skill") : "Idle"}
+              </span>
+            </p>
+          </div>
         </div>
       </Card>
 
       {quiz && !quizMatchesSelection && quizSkill && (
         <Alert kind="info">
-          An active quiz for <strong>{quizSkill}</strong> is available. Select that skill to
-          continue, or clear the active quiz.
+          An active quiz for <strong>{quizSkill}</strong> is ready. Switch back to that skill to
+          continue, or start a new quiz for {skill}.
         </Alert>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
-        {/* live quiz */}
-        <Card className="relative min-w-0 overflow-hidden p-4">
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 15% 0%, rgba(111,155,234,0.11), transparent 48%)",
-            }}
-          />
-          <div className="relative">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="sf-eyebrow">01 / Quiz</p>
-                <h3 className="sf-section-title">Quiz</h3>
-              </div>
-              {quiz && quizMatchesSelection && (
-                <button className="sf-btn text-xs" onClick={clearQuiz}>
-                  Clear Quiz
+      <div className="grid gap-5 xl:grid-cols-[1.65fr_1fr]">
+        <Card className="min-w-0 p-5">
+          <SectionHead
+            kicker="01 / Quiz"
+            title={quizMatchesSelection ? `Five questions on ${skill}` : `Test ${skill}`}
+            action={
+              quiz && quizMatchesSelection ? (
+                <button className="sf-btn sf-btn-ghost sf-btn-sm" onClick={clearQuiz}>
+                  Clear quiz
                 </button>
-              )}
-            </div>
+              ) : undefined
+            }
+          />
 
-            {!quizMatchesSelection || !currentQuestion ? (
-              <div className="rounded-lg border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-5">
-                <p className="text-lg font-semibold">Test your knowledge of {skill}</p>
-                <p className="sf-muted mt-1 text-sm">
-                  Answer five questions to update your level and roadmap.
-                </p>
+          {!quizMatchesSelection || !currentQuestion ? (
+            <div className="border-t border-[var(--sf-border-soft)] pt-4">
+              <p className="max-w-prose text-[0.84rem] leading-relaxed text-[var(--sf-muted)]">
+                Five questions, scored immediately. A result at or above 70% raises your recorded
+                level for this skill; below it, the roadmap adds a revision checkpoint.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
-                  className="sf-btn sf-btn-primary mt-5 w-full font-mono text-xs uppercase tracking-wider"
+                  className="sf-btn sf-btn-primary"
                   disabled={busy !== null}
                   onClick={() => void generateQuiz()}
                 >
-                  {busy === "quiz" ? "Generating quiz..." : "Generate Quiz"}
+                  {busy === "quiz" ? "Generating questions..." : `Generate a ${skill} quiz`}
+                  <Icon name="arrowRight" size={13} />
                 </button>
+                <span className="sf-mono text-[0.62rem] uppercase tracking-[0.1em] text-[var(--sf-faint)]">
+                  about 3 minutes
+                </span>
               </div>
-            ) : (
-              <div>
-                <div className="mb-4">
-                  <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sf-muted)]">
-                    <span>
-                      Question {questionIndex + 1} / {totalQuestions}
-                    </span>
-                    <span>{answeredCount} answered</span>
-                  </div>
-                  <ProgressBar value={(answeredCount / Math.max(totalQuestions, 1)) * 100} />
-                  <div className="mt-3 flex flex-wrap gap-1">
-                    {quiz.questions.map((q, i) => (
-                      <button
-                        key={q.id}
-                        onClick={() => setQuestionIndex(i)}
-                        className={`grid h-6 w-6 place-items-center rounded border font-mono text-[10px] transition ${
-                          i === questionIndex
-                            ? "border-[var(--sf-accent)] bg-[var(--sf-pill-bg)] text-[var(--sf-accent)]"
-                            : answers[q.id] !== undefined
-                              ? "border-[var(--sf-success)] text-[var(--sf-success)]"
-                              : "border-[var(--sf-border-soft)] text-[var(--sf-muted)]"
-                        }`}
-                        aria-label={`Go to question ${i + 1}`}
-                      >
-                        {i + 1}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            </div>
+          ) : (
+            <div>
+              <div className="mb-3 flex items-baseline justify-between gap-2">
+                <span className="sf-mono text-[0.66rem] text-[var(--sf-muted)]">
+                  Question {questionIndex + 1} / {totalQuestions}
+                </span>
+                <span className="sf-mono text-[0.66rem] text-[var(--sf-muted)]">
+                  {answeredCount} of {totalQuestions} answered
+                </span>
+              </div>
 
-                <div className="rounded-lg border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-4">
-                  <p className="sf-eyebrow mb-2">Question {questionIndex + 1}</p>
-                  <p className="text-sm font-semibold">{currentQuestion.q}</p>
-                  <div className="mt-3 space-y-2">
-                    {currentQuestion.options.map((opt, i) => {
-                      const selected = answers[currentQuestion.id] === i;
-                      return (
-                        <label
-                          key={`${opt}-${i}`}
-                          className={`flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition ${
+              <div
+                className="flex flex-wrap gap-1"
+                role="group"
+                aria-label={`Question navigator: ${answeredCount} of ${totalQuestions} answered`}
+              >
+                {quiz.questions.map((question, index) => {
+                  const isCurrent = index === questionIndex;
+                  const isAnswered = answers[question.id] !== undefined;
+                  return (
+                    <button
+                      key={question.id}
+                      onClick={() => setQuestionIndex(index)}
+                      className={`grid h-7 w-7 place-items-center border font-mono text-[0.62rem] transition ${
+                        isCurrent
+                          ? "border-[var(--sf-heading)] bg-[var(--sf-heading)] text-[var(--sf-surface)]"
+                          : isAnswered
+                            ? "border-[var(--sf-border)] bg-[var(--sf-surface-strong)] text-[var(--sf-success)]"
+                            : "border-[var(--sf-border-soft)] bg-transparent text-[var(--sf-muted)] hover:border-[var(--sf-border)]"
+                      }`}
+                      aria-label={`Go to question ${index + 1}`}
+                      aria-current={isCurrent ? "step" : undefined}
+                    >
+                      {index + 1}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 border-t border-[var(--sf-border)] pt-4">
+                <p className="sf-kicker mb-2">Question {questionIndex + 1}</p>
+                <p className="text-[0.95rem] font-medium leading-snug text-[var(--sf-heading)]">
+                  {currentQuestion.q}
+                </p>
+                <div className="mt-3 divide-y divide-[var(--sf-border-soft)] border-y border-[var(--sf-border-soft)]">
+                  {currentQuestion.options.map((option, index) => {
+                    const selected = answers[currentQuestion.id] === index;
+                    return (
+                      <label
+                        key={`${option}-${index}`}
+                        className={`flex cursor-pointer items-center gap-3 px-1 py-2.5 text-[0.84rem] transition ${
+                          selected
+                            ? "bg-[var(--sf-accent-soft)] text-[var(--sf-heading)]"
+                            : "hover:bg-[var(--sf-surface-strong)]"
+                        }`}
+                      >
+                        <span
+                          className={`grid h-5 w-5 shrink-0 place-items-center border font-mono text-[0.58rem] ${
                             selected
-                              ? "border-[var(--sf-accent)] bg-[var(--sf-pill-bg)]"
-                              : "border-[var(--sf-border-soft)] hover:border-[var(--sf-border)]"
+                              ? "border-[var(--sf-accent)] text-[var(--sf-accent-ink)]"
+                              : "border-[var(--sf-border)] text-[var(--sf-faint)]"
                           }`}
                         >
-                          <input
-                            type="radio"
-                            name={currentQuestion.id}
-                            checked={selected}
-                            onChange={() =>
-                              setAnswers((prev) => ({ ...prev, [currentQuestion.id]: i }))
-                            }
-                            style={{ accentColor: "var(--sf-accent)" }}
-                          />
-                          <span>{opt}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex gap-2">
-                  <button
-                    className="sf-btn"
-                    disabled={questionIndex === 0 || busy !== null}
-                    onClick={() => setQuestionIndex((i) => Math.max(i - 1, 0))}
-                  >
-                    Previous
-                  </button>
-                  {questionIndex < totalQuestions - 1 ? (
-                    <button
-                      className="sf-btn flex-1"
-                      disabled={busy !== null}
-                      onClick={() => setQuestionIndex((i) => Math.min(i + 1, totalQuestions - 1))}
-                    >
-                      Next Question
-                    </button>
-                  ) : (
-                    <button
-                      className="sf-btn sf-btn-primary flex-1 font-mono text-xs uppercase tracking-wider"
-                      disabled={busy !== null || !allAnswered}
-                      title={allAnswered ? undefined : "Answer every question first"}
-                      onClick={() => void submitQuiz()}
-                    >
-                      {busy === "submit" ? "Scoring answers..." : "Submit Quiz Answers"}
-                    </button>
-                  )}
+                          {String.fromCharCode(65 + index)}
+                        </span>
+                        <input
+                          type="radio"
+                          className="sr-only"
+                          name={currentQuestion.id}
+                          checked={selected}
+                          onChange={() =>
+                            setAnswers((prev) => ({ ...prev, [currentQuestion.id]: index }))
+                          }
+                        />
+                        <span>{option}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
-            )}
-          </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  className="sf-btn"
+                  disabled={questionIndex === 0 || busy !== null}
+                  onClick={() => setQuestionIndex((index) => Math.max(index - 1, 0))}
+                >
+                  <Icon name="chevronLeft" size={13} />
+                  Previous
+                </button>
+                {questionIndex < totalQuestions - 1 ? (
+                  <button
+                    className="sf-btn flex-1"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      setQuestionIndex((index) => Math.min(index + 1, totalQuestions - 1))
+                    }
+                  >
+                    Next question
+                    <Icon name="chevronRight" size={13} />
+                  </button>
+                ) : (
+                  <button
+                    className="sf-btn sf-btn-primary flex-1"
+                    disabled={busy !== null || !allAnswered}
+                    title={allAnswered ? undefined : "Answer every question first"}
+                    onClick={() => void submitQuiz()}
+                  >
+                    {busy === "submit" ? "Scoring answers..." : "Submit answers"}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </Card>
 
-        {/* simulation and feedback */}
-        <div className="space-y-4">
-          <Card className="p-4">
-            <p className="sf-eyebrow">02 / Simulation</p>
-            <h3 className="sf-section-title mb-2">Score Simulator</h3>
-            <p className="sf-muted text-xs">Test how a result changes your plan.</p>
-            <div className="mt-4 flex items-end justify-between">
-              <label className="sf-label" htmlFor="sim-score">
-                Simulated Score
+        <div className="space-y-5">
+          <Card className="p-5">
+            <SectionHead kicker="02 / Simulator" title="Test a score" />
+            <div className="flex items-end justify-between gap-3">
+              <label className="sf-label mb-0" htmlFor="sim-score">
+                Simulated score
               </label>
-              <span className="sf-mono text-2xl font-semibold text-[var(--sf-accent)]">
-                {simScore}%
+              <span className="flex items-center gap-2">
+                <span
+                  className={`sf-status ${
+                    simScore >= 70 ? "sf-status-met" : "sf-status-missing"
+                  }`}
+                >
+                  {simScore >= 70 ? "Pass" : "Below line"}
+                </span>
+                <span className="sf-num text-2xl font-semibold leading-none text-[var(--sf-heading)]">
+                  {simScore}%
+                </span>
               </span>
+            </div>
+            <div className="relative mt-5">
+              <span
+                className="sf-mono absolute -top-4 -translate-x-1/2 whitespace-nowrap text-[0.6rem] uppercase tracking-[0.1em] text-[var(--sf-heading)]"
+                style={{ left: "70%" }}
+              >
+                Pass 70
+              </span>
+              <div className="sf-bar-track relative" style={{ height: 8 }} aria-hidden="true">
+                <div
+                  className="sf-bar-fill"
+                  style={{
+                    width: `${simScore}%`,
+                    background: simScore >= 70 ? "var(--sf-data)" : "var(--sf-accent)",
+                  }}
+                />
+                <span
+                  className="absolute inset-y-0 w-px bg-[var(--sf-heading)]"
+                  style={{ left: "70%" }}
+                />
+              </div>
             </div>
             <input
               id="sim-score"
@@ -313,74 +412,130 @@ export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
               max={100}
               step={5}
               value={simScore}
-              onChange={(e) => setSimScore(Number(e.target.value))}
+              onChange={(event) => setSimScore(Number(event.target.value))}
               className="mt-3 w-full accent-[var(--sf-accent)]"
+              aria-label="Simulated score percentage"
+              aria-valuetext={`${simScore} percent, ${simScore >= 70 ? "at or above" : "below"} the 70 percent pass line`}
             />
+            <div className="sf-mono mt-1 flex justify-between text-[0.56rem] uppercase tracking-[0.1em] text-[var(--sf-faint)]">
+              <span>0</span>
+              <span>100</span>
+            </div>
             <button
-              className="sf-btn sf-btn-primary mt-4 w-full font-mono text-xs uppercase tracking-wider"
+              className="sf-btn sf-btn-primary mt-4 w-full"
               disabled={busy !== null}
               onClick={() => void submitSimulated()}
             >
-              {busy === "sim" ? "Calculating..." : "Submit Score"}
+              {busy === "sim" ? "Calculating..." : `Record ${simScore}% for ${skill}`}
             </button>
+            <p className="mt-2 text-[0.7rem] leading-relaxed text-[var(--sf-muted)]">
+              {simScore >= 70
+                ? "This would read as proficient and raise the recorded level."
+                : "This would read as a revision point and add a checkpoint to the roadmap."}{" "}
+              Simulating writes the score to your history so you can preview the effect.
+            </p>
           </Card>
 
-          {showFeedback && (
-            <Card className="p-4">
-              <p className="sf-eyebrow">Latest result</p>
-              <h3 className="sf-section-title mb-3">Feedback</h3>
-              {lastResult && (
-                <div className="space-y-3">
-                  <Metric label="Score" value={`${Number(lastResult.score_percent).toLocaleString()}%`} />
-                  <Metric label="Assigned Level" value={`${lastResult.new_level}/5`} />
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-[var(--sf-muted)]">Status</span>
-                    <span
-                      className="font-mono text-xs font-semibold uppercase"
-                      style={{ color: lastResult.weak ? "var(--sf-danger)" : "var(--sf-success)" }}
-                    >
-                      {lastResult.weak ? "Needs Revision" : "Proficient"}
-                    </span>
+          <Card className="p-5">
+            <SectionHead kicker="Latest result" title="What it means" />
+            {lastResult ? (
+              <div>
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="sf-eyebrow">{lastResult.skill}</p>
+                    <p className="sf-num mt-1 text-4xl font-semibold leading-none text-[var(--sf-heading)]">
+                      {Math.round(lastResult.score_percent)}
+                      <span className="text-lg font-normal text-[var(--sf-faint)]">%</span>
+                    </p>
+                  </div>
+                  <span
+                    className={`sf-status ${
+                      lastResult.weak ? "sf-status-missing" : "sf-status-met"
+                    }`}
+                  >
+                    {lastResult.weak ? "Revise" : "Proficient"}
+                  </span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[var(--sf-border-soft)] pt-3">
+                  <div>
+                    <p className="sf-eyebrow">Assigned level</p>
+                    <p className="sf-num mt-1 text-sm font-medium text-[var(--sf-heading)]">
+                      {lastResult.new_level}/5
+                    </p>
+                    <LevelScale
+                      current={lastResult.new_level}
+                      required={lastResult.new_level}
+                      mode="value"
+                      label={`Assigned level ${lastResult.new_level} of 5`}
+                      className="mt-1.5"
+                    />
+                  </div>
+                  <div>
+                    <p className="sf-eyebrow">Next action</p>
+                    <p className="mt-1 text-[0.78rem] leading-snug text-[var(--sf-ink-2)]">
+                      {lastResult.weak ? "Roadmap adds a revision step." : "Level raised in the ledger."}
+                    </p>
                   </div>
                 </div>
-              )}
-            </Card>
-          )}
+              </div>
+            ) : (
+              <p className="text-[0.82rem] leading-relaxed text-[var(--sf-muted)]">
+                Take a quiz or record a simulated score to see how the ledger responds.
+              </p>
+            )}
+          </Card>
         </div>
       </div>
 
-      {/* history */}
-      {state.scores.length > 0 && (
-        <Card className="p-4">
-          <p className="sf-eyebrow">History</p>
-          <h3 className="sf-section-title mb-3">Assessment History</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+      <Card className="min-w-0 p-5">
+        <SectionHead
+          kicker="History"
+          title="Assessment record"
+          meta={
+            state.scores.length > 0 ? (
+              <span className="sf-mono text-[10px] text-[var(--sf-muted)]">
+                {state.scores.length} entries
+              </span>
+            ) : undefined
+          }
+        />
+        {state.scores.length > 0 ? (
+          <div className="sf-scroll overflow-x-auto">
+            <table className="sf-table">
               <thead>
-                <tr className="border-b border-[var(--sf-border)] text-left">
-                  <th className="py-2 pr-3 sf-eyebrow">Skill</th>
-                  <th className="px-3 py-2 sf-eyebrow">Score %</th>
-                  <th className="px-3 py-2 sf-eyebrow">Level</th>
-                  <th className="pl-3 py-2 sf-eyebrow">Weak Area</th>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Skill</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Level</th>
+                  <th scope="col">Verdict</th>
                 </tr>
               </thead>
               <tbody>
-                {[...state.scores].reverse().map((score, i) => (
-                  <tr
-                    key={`${score.skill}-${score.score_percent}-${i}`}
-                    className="border-b border-[var(--sf-border-soft)]"
-                  >
-                    <td className="py-2 pr-3 font-medium">{score.skill}</td>
-                    <td className="sf-mono px-3 py-2">
-                      {Number(score.score_percent).toLocaleString()}%
+                {[...state.scores].reverse().map((score, index) => (
+                  <tr key={`${score.skill}-${score.score_percent}-${index}`}>
+                    <td className="sf-mono text-[0.62rem] text-[var(--sf-faint)]">
+                      {String(state.scores.length - index).padStart(2, "0")}
                     </td>
-                    <td className="sf-mono px-3 py-2">{score.new_level}/5</td>
-                    <td className="pl-3 py-2">
-                      <span
-                        className="font-mono text-[10px] uppercase"
-                        style={{ color: score.weak ? "var(--sf-danger)" : "var(--sf-success)" }}
-                      >
-                        {score.weak ? "Yes" : "No"}
+                    <td className="sf-cell-lead">{score.skill}</td>
+                    <td className="sf-mono text-[0.74rem]">
+                      <div className="flex items-center gap-2">
+                        <div className="hidden w-20 shrink-0 sm:block">
+                          <ProgressRail
+                            value={score.score_percent}
+                            tone={score.weak ? "accent" : "data"}
+                            label={`${score.skill} score`}
+                          />
+                        </div>
+                        <span className="tabular-nums">
+                          {Math.round(Number(score.score_percent))}%
+                        </span>
+                      </div>
+                    </td>
+                    <td className="sf-mono text-[0.74rem]">{score.new_level}/5</td>
+                    <td>
+                      <span className={`sf-status ${score.weak ? "sf-status-missing" : "sf-status-met"}`}>
+                        {score.weak ? "Needs revision" : "Proficient"}
                       </span>
                     </td>
                   </tr>
@@ -388,8 +543,12 @@ export default function AssessmentTab({ state, onDone, clearFlash }: Props) {
               </tbody>
             </table>
           </div>
-        </Card>
-      )}
+        ) : (
+          <EmptyState title="No assessment evidence yet">
+            Take a quiz or record a score to put a real result against a skill.
+          </EmptyState>
+        )}
+      </Card>
     </div>
   );
 }

@@ -152,3 +152,132 @@ other new dependencies.
 - **Tests**: `server/test_learning.py` covers leagues/levels, grading for every game
   type, daily login idempotency, hearts, notifications, catalogue filters, goal setting,
   and perfect/incorrect lesson submissions. Full suite: 171 tests.
+
+
+## Editorial redesign ("Career Ledger")
+
+Replaced the dark control-plane theme with a warm editorial data-desk UI, keeping every
+API contract and interaction intact.
+
+- **Design direction:** paper background (`#f2efe7`), ink text, one persimmon accent
+  (`#bc4a2f`), Instrument Serif display type over IBM Plex Sans/Mono, hairline rules,
+  2–3px radii, no shadows or decorative gradients.
+- **Charts:** removed Recharts (bundle dropped from ~817 kB to ~367 kB) in favour of
+  labelled SVG/CSS primitives in `components/charts.tsx` — `RingGauge`, `LevelScale`,
+  `DumbbellChart`, `ScoreBars`, `StackedBar`, and `ProgressRail`. Charts carry direct
+  labels and legends so colour is never the only carrier of meaning. The old radial
+  dependency map is superseded by the current-vs-required gap ladder; the lesson-complete
+  confetti is replaced by an editorial award/stat panel.
+- **Navigation:** masthead with primary nav at desktop, a fixed mobile bar for the four
+  most-used tabs, and a full-screen modal sheet for the rest (scroll lock, focus trap,
+  Escape to close).
+- **Accessibility:** text tokens were re-tuned for ≥4.5:1 contrast on paper surfaces;
+  focus-visible outlines, `aria-current`, `aria-pressed`, chart `aria-label`s, and
+  reduced-motion-aware scrolling are used throughout.
+
+## Chart and progress pass
+
+A second pass rebuilt the measurement surfaces against published guidance from the
+Carbon Design System (progress indicators, progress bars, legend and axis rules,
+dashboard layout, Gantt guidance), Nielsen Norman Group (progress indicators,
+dashboard hierarchy, progressive disclosure) and GitHub Primer (progress bar).
+
+**Rules the primitives now enforce**
+
+- Bars and level scales start at zero and name their scale; no interpolated or invented
+  values. The roadmap is drawn as an ordered route, never as a dated Gantt, because
+  `RoadmapStep` has no dates or per-step hours.
+- Every figure is labelled directly. Legends repeat value **and** share of the whole, so
+  colour is redundant, never load-bearing. One colour per semantic: current/held = data
+  blue, required = persimmon, met = green, missing/revision = red, not-started = olive.
+- Determinate progress (values are real) is exposed as `role="progressbar"` with
+  `aria-valuenow/min/max/text`; multi-step flows use numbered markers with
+  completed/current/upcoming/error states and `aria-current="step"`.
+- Circular charts state the whole in the centre and show each arc's percentage; the SVG
+  alt text reads as "role match 72%. Breakdown: …".
+- A hidden data table accompanies every SVG chart so assistive tech gets numbers rather
+  than shapes.
+
+**Component changes** (`components/charts.tsx`)
+
+- `RingGauge`: optional goal marker, built-in legend with share, unambiguous aria text.
+- `LevelScale`: numbered ruler, persimmon requirement cap, `mode="value"` for plain
+  proficiency previews.
+- `DumbbellChart`: vertical gridlines, direct Cur/Req header and value column, gap bar
+  tinted by state, buttons with full `aria-label`s.
+- `ScoreBars`: pass line marker plus a literal "Pass/Retry" word per row.
+- `StackedBar`: in-segment percentages once a segment is wide enough, legend with counts
+  and shares.
+- `ProgressRail`: sm/md/lg sizes, tones including danger, optional ticks and visible
+  value.
+- New `SegmentRail` (per-question lesson progress) and `StepProgress` (3+ linear steps,
+  horizontal or vertical, completed steps reopenable in wizards).
+
+**Tab changes**
+
+- **Dashboard:** role match now lives once, in the ring centre; the stat strip shows
+  Requirements met and Open gaps instead of repeating it. Coverage reads as a table of
+  weighted share vs skill count. The skill map has a real legend and the ring has an
+  accessible breakdown.
+- **Roadmap:** rewritten as an ordered route indicator plus an accessible checkpoint
+  ledger (buttons, not clickable rows), a detail panel with target-level ruler, and a
+  status distribution whose rails use the same colours as the status chips.
+- **Learn:** per-question segment rail replaces the off-by-one percentage bar; the
+  completion screen adds a correct/missed ring; hints and lesson descriptions are shown;
+  the out-of-hearts panel is a real dialog; feedback is announced; a timed-out speed
+  round records a deliberate miss instead of soft-locking.
+- **Gap:** gap-magnitude chart gains an explicit 0–N axis and a top-8 cue, the ladder
+  scrolls safely, and the queue table collapses columns on mobile instead of overflowing.
+- **Requirements / Assessment / Profile / Mentor / Onboarding:** scoped table headers,
+  wired `<label for>` targets, level rulers for target levels, and the onboarding wizard
+  now uses the shared step indicator.
+
+**Final tab pass**
+
+- **Profile:** the sheet now distinguishes the draft from the saved plan. A header pill
+  reads "Unsaved changes" / "Sheet up to date" from a normalised fingerprint of every
+  field, the save card says whether edits are pending, counts include custom skills and
+  certifications, and role match is labelled "from last saved plan" while the draft is
+  dirty.
+- **Assessment:** the simulator's pass line now sits at its true 70% position (it
+  previously looked centred), is paired with a Pass/Below-line word, and explains the
+  consequence of the current value before it is recorded. The latest result draws its
+  assigned level as a ruler, and the history table carries a slim score rail beside the
+  percentage while the verdict stays in words.
+- **Catalogue:** view counts are labelled "in view", and active-goal detection ignores
+  case and whitespace instead of requiring an exact string match.
+- **Mentor:** the transcript is a proper live log (`role="log"`, additions only), so new
+  replies are announced without re-reading the whole conversation.
+- **Onboarding:** target company gains an "Other" path with a custom name (matching the
+  profile form), and the review step notes that skills are refined later.
+- **Roadmap:** the route indicator collapses to the vertical pattern below `md`, so six
+  checkpoint labels are no longer crushed into a few pixels on phones.
+
+**Verified:** `tsc` clean for these files (the in-progress Interview feature is
+excluded), `vite build` succeeds, 184 backend tests pass (1 skipped), desktop 9-tab and
+simulated 390px audits report zero page overflow, and the style probe finds no gradients
+or shadows with 2–3px radii intact.
+
+## Voice mock interviews
+
+Added a voice-first interview tab that works in every browser because all speech
+processing is server-side:
+
+- **Speech to text:** `server/voice.py` decodes the uploaded clip with `ffmpeg` to
+  16 kHz mono and runs `faster-whisper` locally (default `tiny.en`, override with
+  `SKILLFORCE_WHISPER_MODEL`). Passing numpy avoids the PyAV/faster-whisper decoder
+  incompatibility on newer `av` releases.
+- **Text to speech:** Edge neural voices first (no key), with an `espeak-ng` fallback
+  when offline, plus a small in-process cache keyed by voice and text.
+- **Interview loop:** `server/interview.py` seeds questions deterministically from the
+  role, grades answers on length, domain vocabulary, STAR structure, quantified evidence
+  and filler words, and scales XP by score. Replays overwrite feedback but never pay XP
+  twice; completing a session adds a bonus, a notification, and the "Interview Ready"
+  badge. Sessions are stored in `AppState.interview_sessions` (capped at 20).
+- **Frontend:** `components/voice.tsx` wraps `MediaRecorder` (with mime negotiation for
+  WebM/MP4) and audio playback, and `tabs/InterviewTab.tsx` runs setup, record/transcribe,
+  feedback, and completion phases with history and resume.
+
+**Verified:** 184 backend tests pass (1 skipped Whisper round-trip, opt-in via
+`SKILLFORCE_TEST_VOICE=1`), `tsc`/`vite build` clean, and the live API checked end to
+end: start → answer (score + XP) → speak (Edge MP3) → transcribe (`tiny.en`) → sessions.

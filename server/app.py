@@ -16,6 +16,7 @@ working as a stateless auto-auth bypass for automation.
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import os
 import secrets
@@ -31,7 +32,14 @@ from pydantic import BaseModel, Field
 from agents.assessor import generate_quiz, score_quiz, simulate_score
 from agents.career_matcher import radar_data
 from contracts.sample import SAMPLE_STATE
-from contracts.schemas import AppState, Notification, Quiz, ScoreResult, Skill
+from contracts.schemas import (
+    AppState,
+    InterviewSession,
+    Notification,
+    Quiz,
+    ScoreResult,
+    Skill,
+)
 from data.loader import _company_records, _role_records
 from storage.db import authenticate_user, create_user, load_state, save_state, user_exists
 from ui.dashboard.logic import (
@@ -42,7 +50,7 @@ from ui.dashboard.logic import (
     required_skills_table,
 )
 
-from . import catalog, gamification, learning
+from . import catalog, gamification, interview, learning, voice
 from .events import dispatch_event
 from .profile import (
     KNOWN_CERTS,
@@ -269,6 +277,28 @@ class GameSubmitResponse(MutationResponse):
 class HeartsResponse(MutationResponse):
     hearts: int = 0
     regen_seconds: int | None = None
+
+
+class InterviewStartRequest(BaseModel):
+    role: str = ""
+    question_count: int = Field(default=5, ge=1, le=10)
+    voice: bool = True
+
+
+class InterviewAnswerRequest(BaseModel):
+    session_id: str
+    question_index: int = Field(default=0, ge=0)
+    answer: str = ""
+
+
+class SpeakRequest(BaseModel):
+    text: str = ""
+    voice: str | None = None
+
+
+class InterviewMutationResponse(MutationResponse):
+    session: InterviewSession
+    result: dict = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -759,6 +789,107 @@ def create_app() -> FastAPI:
             latest_explanation="",
             error=None,
             result=result,
+        )
+
+    # -- mock interviews (voice + text) -------------------------------------
+
+    @app.get("/api/interview/voice")
+    def interview_voice(user: str = Depends(_require_user)) -> dict:
+        return voice.capabilities()
+
+    @app.get("/api/interview/sessions", response_model=list[InterviewSession])
+    def interview_sessions(user: str = Depends(_require_user)) -> list[InterviewSession]:
+        return interview.list_sessions(_load_state(user))
+
+    @app.post("/api/interview/start", response_model=InterviewMutationResponse)
+    def interview_start(
+        body: InterviewStartRequest,
+        user: str = Depends(_require_user),
+    ) -> InterviewMutationResponse:
+        state = _load_state(user)
+        session = interview.start_session(
+            state,
+            role=body.role or state.profile.target_role,
+            question_count=body.question_count,
+            voice=body.voice,
+        )
+        save_state(user, state)
+        return InterviewMutationResponse(
+            state=state,
+            latest_explanation="",
+            error=None,
+            session=session,
+            result={},
+        )
+
+    @app.post("/api/interview/answer", response_model=InterviewMutationResponse)
+    def interview_answer(
+        body: InterviewAnswerRequest,
+        user: str = Depends(_require_user),
+    ) -> InterviewMutationResponse:
+        state = _load_state(user)
+        try:
+            session, result = interview.submit_answer(
+                state, body.session_id, body.question_index, body.answer
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Interview session not found.") from exc
+        except IndexError as exc:
+            raise HTTPException(status_code=400, detail="Question is not part of this session.") from exc
+        save_state(user, state)
+        return InterviewMutationResponse(
+            state=state,
+            latest_explanation="",
+            error=None,
+            session=session,
+            result=result,
+        )
+
+    @app.post("/api/interview/transcribe")
+    async def interview_transcribe(
+        request: Request,
+        language: str = Query(default="en"),
+        user: str = Depends(_require_user),
+    ) -> dict:
+        audio = await request.body()
+        if len(audio) < 1200:
+            raise HTTPException(
+                status_code=400,
+                detail="That recording was too short — hold the mic a little longer.",
+            )
+        try:
+            return await asyncio.to_thread(voice.transcribe, audio, language)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:  # pragma: no cover - model/dependency failure
+            raise HTTPException(
+                status_code=503,
+                detail="Speech recognition is unavailable on this server. You can still type your answer.",
+            ) from exc
+
+    @app.post("/api/interview/speak")
+    async def interview_speak(
+        body: SpeakRequest,
+        user: str = Depends(_require_user),
+    ) -> Response:
+        if not body.text.strip():
+            raise HTTPException(status_code=400, detail="Nothing to speak.")
+        try:
+            audio, mime, provider = await voice.synthesize(body.text, body.voice)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:  # pragma: no cover - engine failure
+            raise HTTPException(
+                status_code=503,
+                detail="Voice playback is unavailable on this server.",
+            ) from exc
+        return Response(
+            content=audio,
+            media_type=mime,
+            headers={
+                "Cache-Control": "private, max-age=3600",
+                "X-Voice-Provider": provider,
+            },
         )
 
     # -- read models --------------------------------------------------------

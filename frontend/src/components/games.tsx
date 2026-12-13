@@ -75,10 +75,10 @@ function optionState(
 }
 
 const OPTION_STYLES: Record<string, string> = {
-  idle: "border-[var(--sf-border-soft)] hover:border-[var(--sf-border)]",
-  selected: "border-[var(--sf-accent)] bg-[var(--sf-pill-bg)]",
-  correct: "border-[var(--sf-success)] bg-[var(--sf-success-bg)]",
-  wrong: "border-[var(--sf-danger)] bg-[var(--sf-danger-bg)]",
+  idle: "border-[var(--sf-border-soft)] hover:border-[var(--sf-border)] hover:bg-[var(--sf-surface-strong)]",
+  selected: "border-[var(--sf-accent)] bg-[var(--sf-accent-soft)]",
+  correct: "border-[#cfe0d5] bg-[var(--sf-success-bg)]",
+  wrong: "border-[#eed1ca] bg-[var(--sf-danger-bg)]",
 };
 
 interface GameProps {
@@ -119,10 +119,10 @@ export function MultipleChoiceGame({ question, value, onChange, disabled, feedba
             type="button"
             disabled={disabled}
             onClick={() => onChange(option)}
-            className={`flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition disabled:cursor-not-allowed ${OPTION_STYLES[state]}`}
+            className={`flex w-full items-center gap-3 border px-3 py-2.5 text-left text-[0.84rem] transition disabled:cursor-not-allowed ${OPTION_STYLES[state]}`}
           >
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded border border-[var(--sf-border-soft)] font-mono text-[11px] text-[var(--sf-muted)]">
-              {index + 1}
+            <span className="grid h-5 w-5 shrink-0 place-items-center border border-[var(--sf-border)] font-mono text-[0.58rem] text-[var(--sf-muted)]">
+              {String.fromCharCode(65 + index)}
             </span>
             <span>{option}</span>
           </button>
@@ -149,11 +149,11 @@ export function FillBlankGame({ question, value, onChange, disabled, feedback }:
   return (
     <div className="space-y-3">
       <p className="text-base font-semibold leading-relaxed">{question.prompt}</p>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-4 font-mono text-sm">
+      <div className="flex flex-wrap items-center gap-2 border border-[var(--sf-border-soft)] bg-[var(--sf-surface-strong)] p-4 font-mono text-[0.84rem]">
         {question.before && <span className="whitespace-pre-wrap">{question.before}</span>}
         <input
           ref={inputRef}
-          className={`min-w-[8rem] flex-1 rounded border-b bg-transparent px-2 py-1 font-mono text-[var(--sf-accent)] outline-none ${border}`}
+          className={`min-w-[8rem] flex-1 border-b bg-transparent px-2 py-1 font-mono text-[var(--sf-accent-ink)] outline-none ${border}`}
           value={text}
           disabled={disabled}
           aria-label="Answer"
@@ -192,7 +192,7 @@ export function MatchPairsGame({ question, value, onChange, disabled, feedback }
         return (
           <div
             key={pair.left}
-            className={`flex flex-col gap-2 rounded-md border p-2.5 sm:flex-row sm:items-center sm:justify-between ${OPTION_STYLES[state]}`}
+            className={`flex flex-col gap-2 border p-2.5 sm:flex-row sm:items-center sm:justify-between ${OPTION_STYLES[state]}`}
           >
             <span className="text-sm font-semibold">{pair.left}</span>
             <select
@@ -249,16 +249,16 @@ export function OrderStepsGame({ question, onChange, disabled, feedback }: GameP
         return (
           <div
             key={`${step}-${index}`}
-            className={`flex items-center gap-2 rounded-md border px-2.5 py-2 ${OPTION_STYLES[state]}`}
+            className={`flex items-center gap-2 border px-2.5 py-2 ${OPTION_STYLES[state]}`}
           >
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[var(--sf-border-soft)] font-mono text-[11px]">
+            <span className="grid h-5 w-5 shrink-0 place-items-center border border-[var(--sf-border-soft)] font-mono text-[0.58rem]">
               {index + 1}
             </span>
             <span className="flex-1 text-sm">{step}</span>
             <div className="flex shrink-0 gap-1">
               <button
                 type="button"
-                className="sf-btn px-2 py-0.5 text-xs"
+                className="sf-btn sf-btn-sm px-2"
                 disabled={disabled || index === 0}
                 aria-label={`Move ${step} up`}
                 onClick={() => move(index, -1)}
@@ -267,7 +267,7 @@ export function OrderStepsGame({ question, onChange, disabled, feedback }: GameP
               </button>
               <button
                 type="button"
-                className="sf-btn px-2 py-0.5 text-xs"
+                className="sf-btn sf-btn-sm px-2"
                 disabled={disabled || index === order.length - 1}
                 aria-label={`Move ${step} down`}
                 onClick={() => move(index, 1)}
@@ -283,7 +283,7 @@ export function OrderStepsGame({ question, onChange, disabled, feedback }: GameP
 }
 
 export function SpeedRoundGame(props: GameProps) {
-  const { question, value, disabled, feedback } = props;
+  const { question, value, disabled, feedback, onChange } = props;
   const [seconds, setSeconds] = useState(15);
   const active = !disabled && !feedback && !hasAnswer(value);
 
@@ -298,11 +298,17 @@ export function SpeedRoundGame(props: GameProps) {
     return () => window.clearInterval(timer);
   }, [active, seconds]);
 
+  // When the clock runs out with nothing selected, record a deliberate miss so
+  // the lesson can move on instead of leaving "Check answer" disabled forever.
+  useEffect(() => {
+    if (active && seconds === 0) onChange("__timeout__");
+  }, [active, seconds, onChange]);
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between font-mono text-xs">
+      <div className="flex items-center justify-between font-mono text-[0.66rem]">
         <span className="sf-eyebrow">Speed round</span>
-        <span style={{ color: seconds <= 5 ? "var(--sf-danger)" : "var(--sf-accent)" }}>
+        <span style={{ color: seconds <= 5 ? "var(--sf-danger)" : "var(--sf-accent-ink)" }}>
           {seconds > 0 ? `${seconds}s` : "Time's up"}
         </span>
       </div>

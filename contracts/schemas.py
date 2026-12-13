@@ -177,6 +177,44 @@ class Gamification(BaseModel):
     hearts_updated_at: str | None = None
 
 
+class InterviewQuestion(BaseModel):
+    """A single mock-interview prompt."""
+
+    id: int
+    question: str
+    focus: str = "General"
+    category: Literal["behavioral", "technical", "situational", "general"] = "general"
+    hint: str = ""
+    keywords: list[str] = Field(default_factory=list)
+
+
+class InterviewAnswer(BaseModel):
+    """A learner's answer plus deterministic feedback."""
+
+    question_id: int
+    answer: str = ""
+    score: int = Field(default=0, ge=0, le=100)
+    word_count: int = Field(default=0, ge=0)
+    strengths: list[str] = Field(default_factory=list)
+    improvements: list[str] = Field(default_factory=list)
+    feedback: str = ""
+    answered_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class InterviewSession(BaseModel):
+    """One mock-interview run, kept for history and XP accounting."""
+
+    id: str = Field(default_factory=lambda: secrets.token_hex(8))
+    role: str = ""
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    questions: list[InterviewQuestion] = Field(default_factory=list)
+    answers: list[InterviewAnswer] = Field(default_factory=list)
+    overall_score: int = Field(default=0, ge=0, le=100)
+    xp_earned: int = Field(default=0, ge=0)
+    voice: bool = True
+    completed: bool = False
+
+
 class AppState(BaseModel):
     """Global app state for the learner experience."""
 
@@ -189,6 +227,7 @@ class AppState(BaseModel):
     log: list[LogEntry] = Field(default_factory=list)
     gamification: Gamification = Field(default_factory=Gamification)
     notifications: list[Notification] = Field(default_factory=list)
+    interview_sessions: list[InterviewSession] = Field(default_factory=list)
 
     def add_log(self, agent: str, action: str, reason: str) -> None:
         self.log.append(LogEntry(agent=agent, action=action, reason=reason))
