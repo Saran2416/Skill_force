@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -126,6 +127,19 @@ class ScoreResult(BaseModel):
     weak: bool
 
 
+League = Literal["bronze", "silver", "gold", "platinum", "diamond"]
+NotificationType = Literal[
+    "achievement",
+    "streak_warning",
+    "heart_regen",
+    "badge_earned",
+    "goal_update",
+    "system",
+    "reminder",
+    "xp_gain",
+]
+
+
 class LogEntry(BaseModel):
     """An audit log entry tracking agent actions."""
 
@@ -133,6 +147,34 @@ class LogEntry(BaseModel):
     action: str
     reason: str
     timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class Notification(BaseModel):
+    """An in-app notification for the learner."""
+
+    id: str = Field(default_factory=lambda: secrets.token_hex(8))
+    type: NotificationType = "system"
+    title: str
+    message: str
+    read: bool = False
+    action_url: str | None = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class Gamification(BaseModel):
+    """Learner progression state: XP, streaks, hearts, leagues and badges."""
+
+    xp: int = Field(default=0, ge=0)
+    streak: int = Field(default=0, ge=0)
+    hearts: int = Field(default=5, ge=0, le=5)
+    league: League = "bronze"
+    last_login_date: str | None = None
+    daily_goal_target: int = Field(default=5, ge=1)
+    daily_goal_progress: int = Field(default=0, ge=0)
+    daily_goal_date: str | None = None
+    badges: list[str] = Field(default_factory=list)
+    completed_lessons: list[str] = Field(default_factory=list)
+    hearts_updated_at: str | None = None
 
 
 class AppState(BaseModel):
@@ -145,6 +187,8 @@ class AppState(BaseModel):
     recommendations: list[Recommendation] = Field(default_factory=list)
     scores: list[ScoreResult] = Field(default_factory=list)
     log: list[LogEntry] = Field(default_factory=list)
+    gamification: Gamification = Field(default_factory=Gamification)
+    notifications: list[Notification] = Field(default_factory=list)
 
     def add_log(self, agent: str, action: str, reason: str) -> None:
         self.log.append(LogEntry(agent=agent, action=action, reason=reason))

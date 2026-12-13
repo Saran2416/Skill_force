@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from datetime import date
+
 from contracts.schemas import (
     AppState,
+    Gamification,
     GapItem,
     GapReport,
     LogEntry,
@@ -132,6 +135,15 @@ SAMPLE_STATE = AppState(
         LogEntry(agent="company_intel", action="requirements_loaded", reason="Curated a sample role for a Full Stack Developer."),
         LogEntry(agent="planner", action="roadmap_created", reason="Built an initial learning plan for the target role."),
     ],
+    gamification=Gamification(
+        xp=180,
+        streak=3,
+        hearts=4,
+        league="bronze",
+        last_login_date=date.today().isoformat(),
+        badges=["first-steps"],
+        daily_goal_progress=2,
+    ),
 )
 
 __all__ = ["SAMPLE_PROFILE", "SAMPLE_STATE"]

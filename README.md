@@ -15,6 +15,10 @@ The frontend is a Vite + React + Tailwind app in `frontend/`; the backend is a F
 - Skill-gap analysis with priority-weighted readiness scoring and interactive current-vs-required comparisons.
 - Dependency-map dashboard, requirement matrix, checkpoint timeline, and focused quiz/simulation UI in a unified dark control-plane theme.
 - Assessments that update skill levels, flag revision steps, and log agent activity.
+- Gamified learning loop: XP and levels, daily streaks, hearts, leagues, badges, notifications, and a daily goal.
+- Guided lessons that mix multiple-choice, fill-in-the-blank, pair matching, and step-ordering mini-games.
+- Career and skill catalogue with search plus one-click goal switching.
+- Three-step onboarding wizard for new learners.
 - Mentor chat with contextual explanations of system changes.
 - SQLite persistence, offline mock mode by default, and optional live LLM providers.
 
@@ -127,9 +131,10 @@ Open <http://localhost:8000>. FastAPI serves `frontend/dist` with SPA fallback, 
 ### Application workflow
 
 1. **Sign in or create an account** on the authentication screen.
-2. **Complete your profile** (name and target role/company; skills, certifications, and projects are optional). Leaving skills empty builds the roadmap from scratch.
-3. **Save the profile** to generate a personalized roadmap, including role requirements, skill-gap analysis, recommendations, and next learning steps.
-4. Continue using the app to track progress, take assessments, and adapt the roadmap.
+2. **Complete onboarding** (name and career goal). Skills, certifications, and projects are optional and can be added later in the Profile tab; leaving skills empty builds the roadmap from scratch.
+3. **Build the plan** to generate a personalized roadmap, including role requirements, skill-gap analysis, recommendations, and next learning steps.
+4. **Learn and practise** in the Learn tab, where daily check-ins, lessons, mini-games, XP, hearts, streaks, leagues, and badges track progress.
+5. Continue using the app to track progress, take assessments, and adapt the roadmap.
 
 ### Modes
 
@@ -149,9 +154,18 @@ The React app talks to a JSON API under `/api` (interactive docs at `/docs` when
 | GET | `/api/state` | Full `AppState` + latest explanation |
 | GET | `/api/meta` | Role/company/skill/cert dictionaries for the Profile form |
 | POST | `/api/profile/save` | Save the profile and (re)generate requirements, gap, and roadmap |
+| POST | `/api/profile/goal` | Set just the career goal and rebuild the plan |
 | POST | `/api/assessment/quiz/generate` | Generate a 5-question quiz for a skill |
 | POST | `/api/assessment/quiz/submit` | Score a quiz and record the result |
 | POST | `/api/assessment/simulate` | Record a simulated score |
+| GET | `/api/gamification` | XP, level, league, streak, hearts, badges, and notifications |
+| POST | `/api/gamification/daily-login` | Record the daily check-in and extend the streak |
+| POST | `/api/gamification/regen-hearts` | Sync heart regeneration (`?refill=true` for a full refill) |
+| GET | `/api/notifications` | List notifications |
+| POST | `/api/notifications/{id}/read` `/read-all` | Mark one or all notifications as read |
+| GET | `/api/catalog` | Search careers and skills (`q`, `category`, `type` filters) |
+| GET | `/api/lessons` `/api/lessons/next` `/api/lessons/{id}` | Lesson catalogue, recommendation, and detail |
+| POST | `/api/games/submit` | Grade a lesson attempt and award XP/hearts |
 | POST | `/api/mentor/chat` | Mentor chat turn (returns the reply) |
 | GET | `/api/dashboard` | Dashboard read model (pure logic) |
 | GET | `/api/gap/radar` | Radar chart data (current vs. required) |
@@ -212,7 +226,7 @@ cd frontend && npm run build
 | `server/` | FastAPI REST API, session handling, and profile form helpers |
 | `agents/` | Skill analysis, company intelligence, career matching, planning, assessment, and mentoring |
 | `contracts/` | Shared schemas, sample state, and LLM adapter |
-| `data/` | Curated roles, companies, and learning resources |
+| `data/` | Curated roles, companies, learning resources, and lesson content |
 | `storage/` | SQLite persistence |
 | `ui/dashboard/` | Pure dashboard read models |
 | `tests/` | Shared contract tests |

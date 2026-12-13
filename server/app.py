@@ -21,7 +21,9 @@ import os
 import secrets
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -29,7 +31,7 @@ from pydantic import BaseModel, Field
 from agents.assessor import generate_quiz, score_quiz, simulate_score
 from agents.career_matcher import radar_data
 from contracts.sample import SAMPLE_STATE
-from contracts.schemas import AppState, Quiz, ScoreResult, Skill
+from contracts.schemas import AppState, Notification, Quiz, ScoreResult, Skill
 from data.loader import _company_records, _role_records
 from storage.db import authenticate_user, create_user, load_state, save_state, user_exists
 from ui.dashboard.logic import (
@@ -40,6 +42,7 @@ from ui.dashboard.logic import (
     required_skills_table,
 )
 
+from . import catalog, gamification, learning
 from .events import dispatch_event
 from .profile import (
     KNOWN_CERTS,
@@ -233,6 +236,41 @@ class MetaResponse(BaseModel):
     fixture_mode: bool
 
 
+class GoalRequest(BaseModel):
+    target_role: str
+    company: str | None = None
+
+
+class GameResultItem(BaseModel):
+    question_id: str
+    answer: Any = None
+
+
+class GameSubmitRequest(BaseModel):
+    game_type: str = "lesson"
+    skill: str = ""
+    lesson_id: str | None = None
+    results: list[GameResultItem] = Field(default_factory=list)
+
+
+class GamificationResponse(BaseModel):
+    gamification: dict
+    notifications: list[Notification]
+
+
+class GamificationMutationResponse(MutationResponse):
+    bonus: dict = Field(default_factory=dict)
+
+
+class GameSubmitResponse(MutationResponse):
+    result: dict = Field(default_factory=dict)
+
+
+class HeartsResponse(MutationResponse):
+    hearts: int = 0
+    regen_seconds: int | None = None
+
+
 # ---------------------------------------------------------------------------
 # App factory
 # ---------------------------------------------------------------------------
@@ -398,6 +436,21 @@ def create_app() -> FastAPI:
         except Exception as exc:  # pragma: no cover - defensive
             raise HTTPException(status_code=500, detail=f"Failed to save profile: {exc}") from exc
 
+        if target_changed and not (old_role or "").strip() and cleaned_target_role:
+            gamification.add_xp(
+                updated_state,
+                gamification.XP_GOAL_SET,
+                f"goal:{cleaned_target_role}",
+            )
+            gamification.add_notification(
+                updated_state,
+                "goal_update",
+                "Career goal set",
+                f"Your roadmap now targets {cleaned_target_role}.",
+                action_url="roadmap",
+            )
+            save_state(user, updated_state)
+
         _explanations[user] = explanation
         return MutationResponse(
             state=updated_state,
@@ -458,6 +511,22 @@ def create_app() -> FastAPI:
             )
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Failed to submit quiz: {exc}") from exc
+
+        correct = round(result.score_percent / 100 * len(body.quiz.questions))
+        if correct > 0:
+            gamification.add_xp(
+                updated_state,
+                correct * gamification.XP_CORRECT_ANSWER,
+                f"assessment:{body.quiz.skill}",
+            )
+        gamification.add_notification(
+            updated_state,
+            "achievement",
+            f"Assessment complete: {body.quiz.skill}",
+            f"You scored {result.score_percent:.0f}% and reached level {result.new_level}.",
+            action_url="assessment",
+        )
+        save_state(user, updated_state)
         _explanations[user] = explanation
         return ScoreResponse(
             state=updated_state,
@@ -503,6 +572,193 @@ def create_app() -> FastAPI:
             latest_explanation=_explanations.get(user, ""),
             error=error,
             reply=reply,
+        )
+
+    # -- gamification -------------------------------------------------------
+
+    @app.get("/api/gamification", response_model=GamificationResponse)
+    def get_gamification(user: str = Depends(_require_user)) -> GamificationResponse:
+        state = _load_state(user)
+        summary = gamification.gamification_summary(state)
+        save_state(user, state)
+        notifications = sorted(
+            state.notifications, key=lambda item: item.created_at, reverse=True
+        )
+        return GamificationResponse(gamification=summary, notifications=notifications)
+
+    @app.post("/api/gamification/daily-login", response_model=GamificationMutationResponse)
+    def daily_login(user: str = Depends(_require_user)) -> GamificationMutationResponse:
+        state = _load_state(user)
+        bonus = gamification.touch_streak(state)
+        save_state(user, state)
+        return GamificationMutationResponse(
+            state=state,
+            latest_explanation="",
+            error=None,
+            bonus=bonus,
+        )
+
+    @app.post("/api/gamification/regen-hearts", response_model=HeartsResponse)
+    def regen_hearts(
+        refill: bool = Query(default=False),
+        user: str = Depends(_require_user),
+    ) -> HeartsResponse:
+        state = _load_state(user)
+        gamification.regen_hearts(state, refill=refill)
+        save_state(user, state)
+        return HeartsResponse(
+            state=state,
+            latest_explanation="",
+            error=None,
+            hearts=state.gamification.hearts,
+            regen_seconds=gamification.seconds_to_next_heart(state),
+        )
+
+    @app.get("/api/notifications", response_model=list[Notification])
+    def list_notifications(user: str = Depends(_require_user)) -> list[Notification]:
+        state = _load_state(user)
+        return sorted(state.notifications, key=lambda item: item.created_at, reverse=True)
+
+    @app.post(
+        "/api/notifications/{notification_id}/read",
+        response_model=MutationResponse,
+    )
+    def mark_notification_read(
+        notification_id: str,
+        user: str = Depends(_require_user),
+    ) -> MutationResponse:
+        state = _load_state(user)
+        found = False
+        for item in state.notifications:
+            if item.id == notification_id:
+                item.read = True
+                found = True
+                break
+        if not found:
+            raise HTTPException(status_code=404, detail="Notification not found.")
+        save_state(user, state)
+        return MutationResponse(state=state, latest_explanation="", error=None)
+
+    @app.post("/api/notifications/read-all", response_model=MutationResponse)
+    def mark_all_notifications_read(
+        user: str = Depends(_require_user),
+    ) -> MutationResponse:
+        state = _load_state(user)
+        for item in state.notifications:
+            item.read = True
+        save_state(user, state)
+        return MutationResponse(state=state, latest_explanation="", error=None)
+
+    # -- catalog ------------------------------------------------------------
+
+    @app.get("/api/catalog", response_model=catalog.CatalogResponse)
+    def get_catalog(
+        q: str | None = Query(default=None),
+        category: str | None = Query(default=None),
+        type: str | None = Query(default=None),
+        user: str = Depends(_require_user),
+    ) -> catalog.CatalogResponse:
+        return catalog.search_catalog(q=q, category=category, type=type)
+
+    @app.post("/api/profile/goal", response_model=MutationResponse)
+    def set_goal(
+        body: GoalRequest,
+        user: str = Depends(_require_user),
+    ) -> MutationResponse:
+        state = _load_state(user)
+        role = (body.target_role or "").strip()
+        if not role:
+            raise HTTPException(status_code=400, detail="Please choose a target role.")
+        company = (body.company or "").strip() or None
+
+        updated = state.model_copy(deep=True)
+        if not (updated.profile.name or "").strip():
+            updated.profile.name = user
+        old_role = (state.profile.target_role or "").strip()
+        updated.profile.target_role = role
+        updated.profile.target_company = company
+
+        try:
+            updated_state, explanation = dispatch_event(
+                updated,
+                {"type": "TARGET_CHANGED", "role": role, "company": company},
+                user,
+                previous_state=state,
+            )
+        except Exception as exc:  # pragma: no cover - defensive
+            raise HTTPException(status_code=500, detail=f"Failed to set goal: {exc}") from exc
+
+        if not old_role:
+            gamification.add_xp(
+                updated_state,
+                gamification.XP_GOAL_SET,
+                f"goal:{role}",
+            )
+        gamification.add_notification(
+            updated_state,
+            "goal_update",
+            "Goal updated",
+            f"Your target is now {role}{f' at {company}' if company else ''}.",
+            action_url="roadmap",
+        )
+        save_state(user, updated_state)
+        _explanations[user] = explanation
+        return MutationResponse(
+            state=updated_state,
+            latest_explanation=explanation,
+            error=_agent_error(updated_state),
+        )
+
+    # -- learning -----------------------------------------------------------
+
+    @app.get("/api/lessons", response_model=list[learning.LessonSummary])
+    def list_lessons(user: str = Depends(_require_user)) -> list[learning.LessonSummary]:
+        return learning.lesson_summaries()
+
+    @app.get("/api/lessons/next", response_model=learning.Recommendation)
+    def next_lesson(
+        skill: str | None = Query(default=None),
+        user: str = Depends(_require_user),
+    ) -> learning.Recommendation:
+        state = _load_state(user)
+        return learning.recommend_next(state, skill)
+
+    @app.get("/api/lessons/{lesson_id}", response_model=learning.Lesson)
+    def lesson_detail(
+        lesson_id: str,
+        user: str = Depends(_require_user),
+    ) -> learning.Lesson:
+        lesson = learning.get_lesson(lesson_id)
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="Lesson not found.")
+        return lesson
+
+    @app.post("/api/games/submit", response_model=GameSubmitResponse)
+    def submit_game(
+        body: GameSubmitRequest,
+        user: str = Depends(_require_user),
+    ) -> GameSubmitResponse:
+        state = _load_state(user)
+        lesson = learning.get_lesson(body.lesson_id) if body.lesson_id else None
+        if lesson is None and body.skill:
+            lesson = learning.lesson_for_skill(body.skill, _current_level(state, body.skill))
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="No matching lesson found.")
+
+        results = [
+            {"question_id": item.question_id, "answer": item.answer}
+            for item in body.results
+        ]
+        try:
+            result = learning.submit_lesson_result(state, lesson, results)
+        except Exception as exc:  # pragma: no cover - defensive
+            raise HTTPException(status_code=500, detail=f"Failed to grade lesson: {exc}") from exc
+        save_state(user, state)
+        return GameSubmitResponse(
+            state=state,
+            latest_explanation="",
+            error=None,
+            result=result,
         )
 
     # -- read models --------------------------------------------------------

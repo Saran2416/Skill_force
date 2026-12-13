@@ -1,0 +1,393 @@
+{
+  "version": 1,
+  "last_verified": "2026-12-13",
+  "lessons": [
+    {
+      "id": "python-variables",
+      "skill": "Python",
+      "title": "Variables and Data Types",
+      "description": "Store values, name them well, and recognise Python's core types.",
+      "difficulty": 1,
+      "estimated_minutes": 15,
+      "xp_reward": 70,
+      "content": "Variables are names that point at values. Python infers the type for you.\n\nname = \"Alice\"\nage = 25\nheight = 5.6\nis_student = True\n\nCore types: int (42), float (3.14), str (\"hello\"), bool (True/False), None.\n\nUse snake_case names, start with a letter or underscore, and avoid Python keywords such as class or for.",
+      "questions": [
+        {
+          "id": "python-variables-1",
+          "type": "multiple_choice",
+          "prompt": "Which of these is a valid Python variable name?",
+          "options": ["2name", "my_name", "class", "my-name"],
+          "correct_answer": "my_name",
+          "explanation": "Variable names may contain letters, digits, and underscores, but cannot start with a digit or use a reserved keyword."
+        },
+        {
+          "id": "python-variables-2",
+          "type": "fill_blank",
+          "prompt": "Complete the assignment so name stores the text Alice.",
+          "before": "name = ",
+          "after": "",
+          "correct_answer": "\"Alice\"",
+          "hint": "Wrap the text in quotes.",
+          "explanation": "String literals are written inside single or double quotes."
+        },
+        {
+          "id": "python-variables-3",
+          "type": "match_pairs",
+          "prompt": "Match each value to its Python type.",
+          "pairs": [
+            { "left": "int", "right": "42" },
+            { "left": "str", "right": "\"hello\"" },
+            { "left": "float", "right": "3.14" },
+            { "left": "bool", "right": "True" }
+          ],
+          "explanation": "int is a whole number, str is text, float has a decimal point, and bool is True or False."
+        },
+        {
+          "id": "python-variables-4",
+          "type": "order_steps",
+          "prompt": "Put the steps for storing and printing a value in order.",
+          "steps": [
+            "Choose a descriptive variable name",
+            "Assign a value with the = operator",
+            "Call print with the variable name",
+            "Run the script and read the output"
+          ],
+          "explanation": "You create the binding first, then reference it when printing, then run the program."
+        },
+        {
+          "id": "python-variables-5",
+          "type": "multiple_choice",
+          "prompt": "What does type(3.14) return in Python?",
+          "options": ["<class 'int'>", "<class 'float'>", "<class 'str'>", "<class 'number'>"],
+          "correct_answer": "<class 'float'>",
+          "explanation": "Numbers with a decimal point are floats in Python."
+        },
+        {
+          "id": "python-variables-6",
+          "type": "speed_round",
+          "prompt": "Speed round: which built-in function reports the type of a value?",
+          "options": ["type()", "kind()", "class()", "typeof()"],
+          "correct_answer": "type()",
+          "explanation": "type(value) returns the value's class, such as <class 'int'>."
+        }
+      ]
+    },
+    {
+      "id": "sql-select-where",
+      "skill": "SQL",
+      "title": "SELECT and WHERE Clauses",
+      "description": "Read rows from a table and filter them with conditions.",
+      "difficulty": 1,
+      "estimated_minutes": 18,
+      "xp_reward": 70,
+      "content": "SELECT chooses columns; FROM chooses the table; WHERE filters rows.\n\nSELECT first_name, last_name\nFROM employees\nWHERE department = 'Engineering'\n  AND salary >= 75000;\n\nUse LIKE with % for patterns, IN for lists, and BETWEEN for inclusive ranges. ORDER BY sorts and LIMIT caps the result.",
+      "questions": [
+        {
+          "id": "sql-select-where-1",
+          "type": "multiple_choice",
+          "prompt": "Which clause filters rows in a SQL query?",
+          "options": ["FILTER", "WHERE", "HAVING", "CASE"],
+          "correct_answer": "WHERE",
+          "explanation": "WHERE filters individual rows before grouping; HAVING filters groups after aggregation."
+        },
+        {
+          "id": "sql-select-where-2",
+          "type": "fill_blank",
+          "prompt": "Add the missing clause that keeps only Sales employees.",
+          "before": "SELECT * FROM employees ",
+          "after": " department = 'Sales';",
+          "correct_answer": "WHERE",
+          "hint": "It comes before the column condition.",
+          "explanation": "WHERE introduces the row-level filter."
+        },
+        {
+          "id": "sql-select-where-3",
+          "type": "match_pairs",
+          "prompt": "Match each SQL operator or keyword to its meaning.",
+          "pairs": [
+            { "left": "=", "right": "equal to" },
+            { "left": "LIKE", "right": "pattern match" },
+            { "left": ">", "right": "greater than" },
+            { "left": "IN", "right": "matches any value in a list" }
+          ],
+          "explanation": "These operators let you express different kinds of conditions in WHERE."
+        },
+        {
+          "id": "sql-select-where-4",
+          "type": "order_steps",
+          "prompt": "Order the clauses of a typical SELECT statement.",
+          "steps": ["SELECT columns", "FROM table", "WHERE condition", "ORDER BY column", "LIMIT count"],
+          "explanation": "SQL clauses follow a fixed order: SELECT, FROM, WHERE, then ordering and limiting."
+        },
+        {
+          "id": "sql-select-where-5",
+          "type": "multiple_choice",
+          "prompt": "What does the % wildcard mean in a LIKE pattern?",
+          "options": ["Exactly one character", "Zero or more characters", "Any single digit", "A literal percent sign"],
+          "correct_answer": "Zero or more characters",
+          "explanation": "In LIKE, % matches any sequence of characters; _ matches exactly one."
+        },
+        {
+          "id": "sql-select-where-6",
+          "type": "speed_round",
+          "prompt": "Speed round: which clause sorts the rows in a result set?",
+          "options": ["SORT BY", "ORDER BY", "GROUP BY", "ARRANGE BY"],
+          "correct_answer": "ORDER BY",
+          "explanation": "ORDER BY sorts rows, ascending by default; add DESC for descending."
+        }
+      ]
+    },
+    {
+      "id": "javascript-functions",
+      "skill": "JavaScript",
+      "title": "Functions and Scope",
+      "description": "Declare functions, use arrow syntax, and understand scope.",
+      "difficulty": 1,
+      "estimated_minutes": 16,
+      "xp_reward": 70,
+      "content": "Functions package reusable behaviour.\n\nfunction greet(name) { return `Hello, ${name}!`; }\nconst add = (a, b) => a + b;\n\nlet and const are block-scoped; var is function-scoped. Closures let a function remember variables from where it was created.",
+      "questions": [
+        {
+          "id": "javascript-functions-1",
+          "type": "multiple_choice",
+          "prompt": "Which keyword declares a block-scoped variable that cannot be reassigned?",
+          "options": ["var", "let", "const", "static"],
+          "correct_answer": "const",
+          "explanation": "const creates a block-scoped binding that cannot be reassigned after initialisation."
+        },
+        {
+          "id": "javascript-functions-2",
+          "type": "fill_blank",
+          "prompt": "Complete the arrow function.",
+          "before": "const add = (a, b) ",
+          "after": " a + b;",
+          "correct_answer": "=>",
+          "hint": "Arrow functions use a two-character token.",
+          "explanation": "The => token separates parameters from the function body."
+        },
+        {
+          "id": "javascript-functions-3",
+          "type": "match_pairs",
+          "prompt": "Match each function form to its syntax.",
+          "pairs": [
+            { "left": "declaration", "right": "function f() {}" },
+            { "left": "expression", "right": "const f = function () {};" },
+            { "left": "arrow", "right": "const f = () => {};" }
+          ],
+          "explanation": "These are three common ways to define a function in modern JavaScript."
+        },
+        {
+          "id": "javascript-functions-4",
+          "type": "order_steps",
+          "prompt": "Order the steps for defining and calling a function.",
+          "steps": [
+            "Declare the function with parameters",
+            "Return a value from the body",
+            "Call the function with arguments",
+            "Use the returned value"
+          ],
+          "explanation": "A function is declared before it is called, and its return value is what the caller can use."
+        },
+        {
+          "id": "javascript-functions-5",
+          "type": "multiple_choice",
+          "prompt": "What does Array.prototype.map() return?",
+          "options": [
+            "The original array, mutated in place",
+            "A new array containing the transformed elements",
+            "The first matching element",
+            "A boolean indicating a match"
+          ],
+          "correct_answer": "A new array containing the transformed elements",
+          "explanation": "map builds a new array from the values returned by the callback for each element."
+        }
+      ]
+    },
+    {
+      "id": "react-components",
+      "skill": "React",
+      "title": "Components and Props",
+      "description": "Build reusable UI pieces and pass data with props.",
+      "difficulty": 1,
+      "estimated_minutes": 18,
+      "xp_reward": 70,
+      "content": "A React component is a reusable piece of UI. It returns JSX and its name starts with a capital letter.\n\nfunction Greeting({ name }) {\n  return <h1>Hello, {name}!</h1>;\n}\n\nProps flow from parent to child and are read-only. State is mutable data owned by the component. Always give list items a stable key.",
+      "questions": [
+        {
+          "id": "react-components-1",
+          "type": "multiple_choice",
+          "prompt": "How do you pass data from a parent to a child component?",
+          "options": ["Using state", "Using props", "Using context", "Using events"],
+          "correct_answer": "Using props",
+          "explanation": "Props are the inputs a parent supplies when rendering a child."
+        },
+        {
+          "id": "react-components-2",
+          "type": "fill_blank",
+          "prompt": "Complete the JSX expression that renders the name prop.",
+          "before": "function Greeting({ name }) { return <h1>Hello, ",
+          "after": "!</h1>; }",
+          "correct_answer": "{name}",
+          "hint": "Wrap the expression in curly braces.",
+          "explanation": "Curly braces let JSX evaluate a JavaScript expression."
+        },
+        {
+          "id": "react-components-3",
+          "type": "match_pairs",
+          "prompt": "Match each React concept to its description.",
+          "pairs": [
+            { "left": "component", "right": "reusable UI unit" },
+            { "left": "props", "right": "read-only inputs" },
+            { "left": "state", "right": "mutable local data" },
+            { "left": "key", "right": "stable list identity" }
+          ],
+          "explanation": "Components compose UI, props pass data in, state changes over time, and keys help React track list items."
+        },
+        {
+          "id": "react-components-4",
+          "type": "order_steps",
+          "prompt": "Order the steps for rendering a list of components.",
+          "steps": [
+            "Start with an array of data",
+            "Map each item to an element",
+            "Give each element a stable key",
+            "Return the resulting JSX"
+          ],
+          "explanation": "Mapping produces elements, keys preserve identity, and the component returns the final tree."
+        },
+        {
+          "id": "react-components-5",
+          "type": "multiple_choice",
+          "prompt": "What must you include when rendering a list of components?",
+          "options": ["An id attribute", "A key prop", "An index property", "A name attribute"],
+          "correct_answer": "A key prop",
+          "explanation": "Keys let React match elements between renders and avoid unnecessary remounts."
+        }
+      ]
+    },
+    {
+      "id": "html-semantics",
+      "skill": "HTML",
+      "title": "Semantic Structure",
+      "description": "Structure a page with meaningful elements and accessible markup.",
+      "difficulty": 1,
+      "estimated_minutes": 12,
+      "xp_reward": 60,
+      "content": "Semantic HTML describes the meaning of content, not just its appearance.\n\nUse <header>, <nav>, <main>, <section>, and <footer> to outline a page. Links use <a href=\"...\">, images use <img alt=\"...\">, and headings run from <h1> to <h6> in order.",
+      "questions": [
+        {
+          "id": "html-semantics-1",
+          "type": "multiple_choice",
+          "prompt": "Which element is the best semantic choice for a set of navigation links?",
+          "options": ["<div>", "<nav>", "<section>", "<span>"],
+          "correct_answer": "<nav>",
+          "explanation": "<nav> communicates that its contents are navigation."
+        },
+        {
+          "id": "html-semantics-2",
+          "type": "fill_blank",
+          "prompt": "Complete the anchor tag that links to /about.",
+          "before": "<",
+          "after": " href=\"/about\">About</a>",
+          "correct_answer": "a",
+          "hint": "It is a single-letter element.",
+          "explanation": "The <a> element creates a hyperlink, and href holds the destination."
+        },
+        {
+          "id": "html-semantics-3",
+          "type": "match_pairs",
+          "prompt": "Match each landmark element to its purpose.",
+          "pairs": [
+            { "left": "<header>", "right": "introductory content" },
+            { "left": "<main>", "right": "primary page content" },
+            { "left": "<nav>", "right": "navigation links" },
+            { "left": "<footer>", "right": "closing information" }
+          ],
+          "explanation": "Landmark elements make the page outline clear to browsers and assistive technology."
+        },
+        {
+          "id": "html-semantics-4",
+          "type": "order_steps",
+          "prompt": "Order the top-level parts of an HTML document.",
+          "steps": ["<!DOCTYPE html>", "<html>", "<head>", "<body>"],
+          "explanation": "The doctype comes first, then the html root, then head metadata, then the visible body."
+        },
+        {
+          "id": "html-semantics-5",
+          "type": "multiple_choice",
+          "prompt": "What is the main purpose of the alt attribute on an image?",
+          "options": [
+            "To set the image width",
+            "To describe the image for accessibility",
+            "To choose an image format",
+            "To cache the image"
+          ],
+          "correct_answer": "To describe the image for accessibility",
+          "explanation": "Alt text is read by screen readers and shown when the image cannot load."
+        }
+      ]
+    },
+    {
+      "id": "nodejs-modules-async",
+      "skill": "Node.js",
+      "title": "Modules and Async Flows",
+      "description": "Require core modules and work with promises and async/await.",
+      "difficulty": 2,
+      "estimated_minutes": 20,
+      "xp_reward": 80,
+      "content": "Node.js ships core modules such as fs, http, path, and events.\n\nconst fs = require('fs');\n\nasync function readConfig() {\n  const text = await fs.promises.readFile('config.json', 'utf8');\n  return JSON.parse(text);\n}\n\nAn async function always returns a Promise. Use try/catch around await to handle failures.",
+      "questions": [
+        {
+          "id": "nodejs-modules-async-1",
+          "type": "multiple_choice",
+          "prompt": "Which of these is a built-in Node.js core module?",
+          "options": ["fs", "react", "numpy", "django"],
+          "correct_answer": "fs",
+          "explanation": "fs is the built-in file-system module; the others belong to other ecosystems."
+        },
+        {
+          "id": "nodejs-modules-async-2",
+          "type": "fill_blank",
+          "prompt": "Complete the require call for the file-system module.",
+          "before": "const fs = require('",
+          "after": "');",
+          "correct_answer": "fs",
+          "hint": "It is the same name as the variable.",
+          "explanation": "require('fs') loads Node's file-system module."
+        },
+        {
+          "id": "nodejs-modules-async-3",
+          "type": "match_pairs",
+          "prompt": "Match each Node.js module to its purpose.",
+          "pairs": [
+            { "left": "fs", "right": "read and write files" },
+            { "left": "http", "right": "create web servers" },
+            { "left": "path", "right": "work with file paths" },
+            { "left": "events", "right": "emit and listen for events" }
+          ],
+          "explanation": "These core modules cover the most common server-side building blocks."
+        },
+        {
+          "id": "nodejs-modules-async-4",
+          "type": "order_steps",
+          "prompt": "Order a safe async flow.",
+          "steps": [
+            "Call an async function",
+            "Await the returned promise",
+            "Use the resolved value",
+            "Catch any rejection"
+          ],
+          "explanation": "Await pauses until the promise settles; a try/catch handles rejection."
+        },
+        {
+          "id": "nodejs-modules-async-5",
+          "type": "multiple_choice",
+          "prompt": "What does an async function always return?",
+          "options": ["undefined", "A Promise", "A callback", "A stream"],
+          "correct_answer": "A Promise",
+          "explanation": "Marking a function async wraps its return value in a Promise."
+        }
+      ]
+    }
+  ]
+}

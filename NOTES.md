@@ -22,7 +22,6 @@ Curated files: `data/roles.json` (5 roles), `data/companies.json` (6 companies x
 current location.
 
 ## Agent 2: Skill Analyst
-
 ## Agent 3: Company Intelligence
 
 - Implemented `get_requirements` and `get_recommendations` in `agents/company_intel/agent.py` and prompts/guardrails in `agents/company_intel/prompts.py`.
@@ -124,3 +123,32 @@ The frontend was fully migrated from Streamlit to React; `app.py`, `ui/tab_*.py`
 - **Ownership:** `frontend/` and `server/` are assigned to Agent 8 (`CODEOWNERS`,
   `scripts/check_ownership.py`); Agent 9 keeps `ui/dashboard/`.
 
+
+## Learning loop and gamification
+
+Ported the core learning loop from the PathUp reference without adding Supabase or
+other new dependencies.
+
+- **`server/gamification.py`**: XP, level math (200 XP per level), league thresholds,
+  daily streaks, heart regeneration (30 min per heart, max 5), daily goal tracking,
+  the badge catalogue, and in-app notifications. All helpers mutate `AppState` and
+  avoid database access so they are reused by both the API and lesson grading.
+- **`server/learning.py`**: loads `data/lessons.json`, recommends the next lesson from
+  the gap report, then roadmap, then weakest profile skills, and grades the four game
+  types (`multiple_choice`, `fill_blank`, `match_pairs`, `order_steps`) deterministically.
+  Replays earn per-answer XP only; the lesson completion reward is first-time only.
+- **`server/catalog.py`**: builds careers from `data/roles.json` and skills from
+  `data/resources.json`, with search, category, and type filters.
+- **`contracts/schemas.py`**: `Gamification` and `Notification` models plus
+  `gamification`/`notifications` fields on `AppState`, so existing SQLite rows keep
+  working (defaults fill in the new blocks).
+- **New API**: `/api/gamification*`, `/api/notifications*`, `/api/catalog`,
+  `/api/profile/goal`, `/api/lessons*`, and `/api/games/submit`. Assessment submissions,
+  goal changes, and lesson attempts now award XP and badges and create notifications.
+- **Frontend**: added the `Learn` and `Catalogue` tabs, a three-step onboarding wizard,
+  reusable gamification widgets, four game components plus a speed-round variant, and a
+  confetti/completion flow. The dashboard shows XP, level, league, streak, hearts, daily
+  goal, badges, and notifications.
+- **Tests**: `server/test_learning.py` covers leagues/levels, grading for every game
+  type, daily login idempotency, hearts, notifications, catalogue filters, goal setting,
+  and perfect/incorrect lesson submissions. Full suite: 171 tests.

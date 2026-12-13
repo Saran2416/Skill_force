@@ -391,6 +391,26 @@ pre,
   }
 }
 
+@keyframes sf-confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(-10vh) rotate(0deg);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translateY(105vh) rotate(720deg);
+  }
+}
+
+.sf-confetti-piece {
+  position: absolute;
+  top: 0;
+  border-radius: 2px;
+  animation-name: sf-confetti-fall;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+
 .sf-animate {
   animation: sf-fade-up 380ms ease both;
 }

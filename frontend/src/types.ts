@@ -114,6 +114,42 @@ export interface LogEntry {
   timestamp: string;
 }
 
+export type League = "bronze" | "silver" | "gold" | "platinum" | "diamond";
+
+export type NotificationType =
+  | "achievement"
+  | "streak_warning"
+  | "heart_regen"
+  | "badge_earned"
+  | "goal_update"
+  | "system"
+  | "reminder"
+  | "xp_gain";
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  read: boolean;
+  action_url: string | null;
+  created_at: string;
+}
+
+export interface Gamification {
+  xp: number;
+  streak: number;
+  hearts: number;
+  league: League;
+  last_login_date: string | null;
+  daily_goal_target: number;
+  daily_goal_progress: number;
+  daily_goal_date: string | null;
+  badges: string[];
+  completed_lessons: string[];
+  hearts_updated_at: string | null;
+}
+
 export interface AppState {
   profile: UserProfile;
   requirements: RoleRequirements | null;
@@ -122,6 +158,8 @@ export interface AppState {
   recommendations: Recommendation[];
   scores: ScoreResult[];
   log: LogEntry[];
+  gamification: Gamification;
+  notifications: AppNotification[];
 }
 
 /** Shape returned by agents.career_matcher.radar_data for the gap radar chart. */
@@ -196,4 +234,167 @@ export interface DashboardResponse {
   advantages: string[];
   disadvantages: string[];
   progress: RoadmapProgress;
+}
+
+/* ---------------------------------------------------------------------------
+   Gamification, catalogue, and learning
+   --------------------------------------------------------------------------- */
+
+export interface BadgeDefinition {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  category: string;
+  condition_type: string;
+  condition_value: Record<string, number>;
+  earned: boolean;
+}
+
+export interface GamificationSummary {
+  xp: number;
+  level: number;
+  level_xp_current: number;
+  level_xp_required: number;
+  next_level_xp: number;
+  league: League;
+  streak: number;
+  hearts: number;
+  hearts_max: number;
+  seconds_to_next_heart: number | null;
+  daily_goal_target: number;
+  daily_goal_progress: number;
+  completed_lessons: string[];
+  badges: BadgeDefinition[];
+  unread_notifications: number;
+}
+
+export interface GamificationResponse {
+  gamification: GamificationSummary;
+  notifications: AppNotification[];
+}
+
+export interface DailyLoginBonus {
+  streak: number;
+  awarded: number;
+  is_new_day: boolean;
+  new_badges?: string[];
+}
+
+export interface GamificationMutationResponse extends MutationResponse {
+  bonus: DailyLoginBonus;
+}
+
+export interface HeartsResponse extends MutationResponse {
+  hearts: number;
+  regen_seconds: number | null;
+}
+
+export interface CatalogItem {
+  id: string;
+  type: "career" | "skill";
+  title: string;
+  description: string;
+  category: string;
+  difficulty: string;
+  estimated_hours: number;
+  xp_reward: number;
+  emoji: string;
+  skills: string[];
+  target_role: string | null;
+}
+
+export interface CatalogResponse {
+  items: CatalogItem[];
+  total: number;
+  categories: string[];
+}
+
+export type LessonQuestionType =
+  | "multiple_choice"
+  | "fill_blank"
+  | "match_pairs"
+  | "order_steps"
+  | "speed_round";
+
+export interface MatchPair {
+  left: string;
+  right: string;
+}
+
+export interface LessonQuestion {
+  id: string;
+  type: LessonQuestionType;
+  prompt: string;
+  options: string[];
+  correct_answer: string | string[] | Record<string, string> | null;
+  explanation: string;
+  hint: string;
+  pairs: MatchPair[];
+  steps: string[];
+  before: string;
+  after: string;
+}
+
+export interface Lesson {
+  id: string;
+  skill: string;
+  title: string;
+  description: string;
+  difficulty: number;
+  estimated_minutes: number;
+  xp_reward: number;
+  content: string;
+  questions: LessonQuestion[];
+}
+
+export interface LessonSummary {
+  id: string;
+  skill: string;
+  title: string;
+  description: string;
+  difficulty: number;
+  estimated_minutes: number;
+  xp_reward: number;
+  question_count: number;
+}
+
+export interface LessonRecommendation {
+  lesson: Lesson | null;
+  recommended_skills: string[];
+  reasoning: string;
+}
+
+export interface GameResultItem {
+  question_id: string;
+  answer: unknown;
+}
+
+export interface GameQuestionDetail {
+  question_id: string;
+  is_correct: boolean;
+  correct_answer: unknown;
+  explanation: string;
+}
+
+export interface GameSubmitResult {
+  lesson_id: string;
+  skill: string;
+  xp_gained: number;
+  correct_count: number;
+  total: number;
+  max_streak: number;
+  completed: boolean;
+  first_time: boolean;
+  hearts_remaining: number;
+  streak: number;
+  level: number;
+  league: League;
+  level_up: boolean;
+  new_badges: string[];
+  details: GameQuestionDetail[];
+}
+
+export interface GameSubmitResponse extends MutationResponse {
+  result: GameSubmitResult;
 }

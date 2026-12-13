@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { AppState, MutationResponse, StateResponse } from "../types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  AppState,
+  GamificationMutationResponse,
+  MutationResponse,
+  StateResponse,
+} from "../types";
 import { Alert, Card, Metric, Pill } from "../components/ui";
+import { HeartsBar, LeagueBadge, StreakFlame, XPCounter } from "../components/gamification";
+import { api, apiErrorMessage } from "../api";
 import DashboardTab from "../tabs/DashboardTab";
 import ProfileTab from "../tabs/ProfileTab";
 import RequirementsTab from "../tabs/RequirementsTab";
@@ -8,9 +15,14 @@ import GapTab from "../tabs/GapTab";
 import RoadmapTab from "../tabs/RoadmapTab";
 import AssessmentTab from "../tabs/AssessmentTab";
 import MentorTab from "../tabs/MentorTab";
+import LearnTab from "../tabs/LearnTab";
+import CatalogTab from "../tabs/CatalogTab";
+import OnboardingTab from "../tabs/OnboardingTab";
 
 const TABS = [
   "Dashboard",
+  "Learn",
+  "Catalogue",
   "Profile",
   "Requirements",
   "Gap",
@@ -26,6 +38,8 @@ const LOG_LABELS: Record<string, string> = {
   planner: "Roadmap",
   assessor: "Assessment",
   mentor: "Mentor",
+  gamification: "Progress",
+  learning: "Learning",
 };
 
 function isProfileComplete(state: AppState): boolean {
@@ -45,6 +59,8 @@ export default function AppShell({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [learnSkill, setLearnSkill] = useState<string | null>(null);
+  const dailyLoginRef = useRef<string | null>(null);
 
   useEffect(() => setView(data), [data]);
 
@@ -78,6 +94,70 @@ export default function AppShell({
     setMobileNavOpen(false);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  };
+
+  const openLearn = (skill?: string) => {
+    setLearnSkill(skill?.trim() ? skill : null);
+    selectTab("Learn");
+  };
+
+  const handleNav = (next: Tab) => {
+    if (next === "Learn") setLearnSkill(null);
+    selectTab(next);
+  };
+
+  const navigate = (next: string) => {
+    if ((TABS as readonly string[]).includes(next)) {
+      selectTab(next as Tab);
+    }
+  };
+
+  // Award the daily check-in once per browser day. The server is idempotent,
+  // so this is a convenience guard that avoids an extra round-trip.
+  useEffect(() => {
+    if (!profileReady) return;
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `sf-daily-login:${view.username}:${day}`;
+    if (window.localStorage.getItem(key)) return;
+    if (dailyLoginRef.current === key) return;
+    dailyLoginRef.current = key;
+    let cancelled = false;
+    api
+      .post<GamificationMutationResponse>("/gamification/daily-login")
+      .then((resp) => {
+        if (cancelled) return;
+        applyMutation(resp);
+        window.localStorage.setItem(key, "1");
+        if (resp.bonus.is_new_day && resp.bonus.awarded > 0) {
+          setNotice(
+            `Daily check-in: +${resp.bonus.awarded} XP · ${resp.bonus.streak}-day streak`,
+          );
+        }
+      })
+      .catch(() => {
+        /* Offline or signed out: the next load will retry. */
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileReady, view.username]);
+
+  const setGoal = async (role: string): Promise<boolean> => {
+    clearFlash();
+    try {
+      const resp = await api.post<MutationResponse>("/profile/goal", { target_role: role });
+      applyMutation(resp);
+      if (resp.error) {
+        setError(resp.error);
+        return false;
+      }
+      setNotice(`Goal updated to ${role}. Your roadmap has been refreshed.`);
+      return true;
+    } catch (e) {
+      setError(apiErrorMessage(e, "Failed to set the career goal."));
+      return false;
+    }
   };
 
   const onProfileSaved = (resp: MutationResponse, goToDashboard = false) => {
@@ -169,7 +249,7 @@ export default function AppShell({
                 {TABS.map((item, index) => (
                   <button
                     key={item}
-                    onClick={() => selectTab(item)}
+                    onClick={() => handleNav(item)}
                     className={`sf-nav-item ${tab === item ? "is-active" : ""}`}
                   >
                     <span className="sf-nav-index">{String(index + 1).padStart(2, "0")}</span>
@@ -207,6 +287,14 @@ export default function AppShell({
                 />
               </div>
             )}
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--sf-border-soft)] pt-3">
+              <XPCounter value={state.gamification.xp} />
+              <StreakFlame streak={state.gamification.streak} />
+              <HeartsBar hearts={state.gamification.hearts} compact />
+            </div>
+            <div className="mt-2">
+              <LeagueBadge league={state.gamification.league} />
+            </div>
           </Card>
 
           <button className="sf-btn mt-3 w-full" onClick={() => void onLogout()}>
@@ -262,6 +350,12 @@ export default function AppShell({
               <p className="sf-muted">Review your profile, gaps, and plan.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden items-center gap-2 sm:flex">
+                <XPCounter value={state.gamification.xp} />
+                <StreakFlame streak={state.gamification.streak} />
+                <HeartsBar hearts={state.gamification.hearts} compact />
+                <LeagueBadge league={state.gamification.league} />
+              </span>
               <span className="sf-mono text-[11px] text-[var(--sf-muted)]">{targetRole}</span>
               <button
                 className="sf-btn px-3 py-1.5 text-xs"
@@ -286,22 +380,44 @@ export default function AppShell({
 
           {!profileReady ? (
             <>
-              <Alert kind="info">
-                Add your name and target role to unlock your dashboard, requirements, gap analysis,
-                and roadmap. Skills are optional.
-              </Alert>
-              <div className="mt-5">
-                <ProfileTab
-                  state={state}
-                  userId={view.username}
-                  onDone={(resp) => onProfileSaved(resp, true)}
-                  clearFlash={clearFlash}
-                />
-              </div>
+              <OnboardingTab
+                state={state}
+                userId={view.username}
+                onDone={(resp) => onProfileSaved(resp, true)}
+                clearFlash={clearFlash}
+              />
             </>
           ) : (
             <div className="mt-1">
-              {tab === "Dashboard" && <DashboardTab state={state} />}
+              {tab === "Dashboard" && (
+                <DashboardTab
+                  state={state}
+                  onDone={(resp) => {
+                    applyMutation(resp);
+                    setNotice(null);
+                  }}
+                />
+              )}
+              {tab === "Learn" && (
+                <LearnTab
+                  key={learnSkill ?? "auto"}
+                  state={state}
+                  initialSkill={learnSkill}
+                  onDone={(resp) => {
+                    applyMutation(resp);
+                    setNotice(null);
+                  }}
+                  onNavigate={navigate}
+                />
+              )}
+              {tab === "Catalogue" && (
+                <CatalogTab
+                  currentRole={profile.target_role ?? ""}
+                  onSetGoal={setGoal}
+                  onPracticeSkill={(skill) => openLearn(skill)}
+                  clearFlash={clearFlash}
+                />
+              )}
               {tab === "Profile" && (
                 <ProfileTab
                   state={state}
@@ -345,7 +461,7 @@ export default function AppShell({
           {TABS.map((item) => (
             <button
               key={item}
-              onClick={() => selectTab(item)}
+              onClick={() => handleNav(item)}
               className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                 tab === item
                   ? "bg-[var(--sf-pill-bg)] text-[var(--sf-heading)]"

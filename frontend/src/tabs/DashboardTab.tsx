@@ -1,9 +1,25 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
-import type { AppState, DashboardResponse, RequiredSkillRow } from "../types";
+import type {
+  AppState,
+  DashboardResponse,
+  GamificationResponse,
+  MutationResponse,
+  RequiredSkillRow,
+} from "../types";
 import { Alert, Card, ConfidenceBadge, Metric, Spinner } from "../components/ui";
 import { ProgressBar } from "../components/inputs";
+import {
+  BadgeGrid,
+  DailyGoal,
+  HeartsBar,
+  LeagueBadge,
+  LevelBar,
+  NotificationList,
+  StreakFlame,
+  XPCounter,
+} from "../components/gamification";
 import SkillGraph from "../components/SkillGraph";
 
 const STATUS_STYLES: Record<RequiredSkillRow["status"], string> = {
@@ -12,8 +28,15 @@ const STATUS_STYLES: Record<RequiredSkillRow["status"], string> = {
   missing: "bg-[var(--sf-danger-bg)] text-[var(--sf-danger)]",
 };
 
-export default function DashboardTab({ state }: { state: AppState }) {
+export default function DashboardTab({
+  state,
+  onDone,
+}: {
+  state: AppState;
+  onDone: (resp: MutationResponse) => void;
+}) {
   const [model, setModel] = useState<DashboardResponse | null>(null);
+  const [gami, setGami] = useState<GamificationResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,6 +59,58 @@ export default function DashboardTab({ state }: { state: AppState }) {
       cancelled = true;
     };
   }, [state]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<GamificationResponse>("/gamification")
+      .then((g) => {
+        if (!cancelled) setGami(g);
+      })
+      .catch(() => {
+        /* The dashboard still works without the gamification strip. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [state]);
+
+  const markRead = async (id: string) => {
+    try {
+      const resp = await api.post<MutationResponse>(`/notifications/${id}/read`);
+      onDone(resp);
+      setGami((prev) =>
+        prev
+          ? {
+              ...prev,
+              notifications: prev.notifications.map((item) =>
+                item.id === id ? { ...item, read: true } : item,
+              ),
+            }
+          : prev,
+      );
+    } catch {
+      /* Keep the notification visible; the next refresh will retry. */
+    }
+  };
+
+  const markAllRead = async () => {
+    try {
+      const resp = await api.post<MutationResponse>("/notifications/read-all");
+      onDone(resp);
+      setGami((prev) =>
+        prev
+          ? {
+              ...prev,
+              notifications: prev.notifications.map((item) => ({ ...item, read: true })),
+              gamification: { ...prev.gamification, unread_notifications: 0 },
+            }
+          : prev,
+      );
+    } catch {
+      /* Keep the notifications visible; the next refresh will retry. */
+    }
+  };
 
   const requirements = state.requirements;
   if (!requirements) {
@@ -83,6 +158,48 @@ export default function DashboardTab({ state }: { state: AppState }) {
           )}
         </div>
       </div>
+
+      {/* gamification strip */}
+      {gami && (
+        <Card className="space-y-3 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-[14rem] flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="sf-eyebrow">Progression</p>
+                <LeagueBadge league={gami.gamification.league} />
+              </div>
+              <div className="mt-1">
+                <XPCounter value={gami.gamification.xp} />
+              </div>
+              <div className="mt-2 max-w-md">
+                <LevelBar
+                  level={gami.gamification.level}
+                  current={gami.gamification.level_xp_current}
+                  required={gami.gamification.level_xp_required}
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-5">
+              <StreakFlame streak={gami.gamification.streak} />
+              <div>
+                <p className="sf-eyebrow mb-1">Hearts</p>
+                <HeartsBar hearts={gami.gamification.hearts} max={gami.gamification.hearts_max} />
+                {gami.gamification.seconds_to_next_heart != null && (
+                  <p className="sf-mono mt-0.5 text-[10px] text-[var(--sf-muted)]">
+                    Next ♥ in {Math.ceil(gami.gamification.seconds_to_next_heart / 60)}m
+                  </p>
+                )}
+              </div>
+              <div className="min-w-[10rem]">
+                <DailyGoal
+                  progress={gami.gamification.daily_goal_progress}
+                  target={gami.gamification.daily_goal_target}
+                />
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
         {/* required skills map */}
@@ -152,6 +269,33 @@ export default function DashboardTab({ state }: { state: AppState }) {
           </Card>
         </div>
       </div>
+
+      {/* achievements and notifications */}
+      {gami && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+          <Card className="min-w-0 p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <p className="sf-eyebrow">Achievements</p>
+                <h3 className="sf-section-title">Badges</h3>
+              </div>
+              <span className="sf-pill">
+                {gami.gamification.badges.filter((badge) => badge.earned).length}/
+                {gami.gamification.badges.length}
+              </span>
+            </div>
+            <BadgeGrid badges={gami.gamification.badges} />
+          </Card>
+          <Card className="min-w-0 p-4">
+            <NotificationList
+              notifications={gami.notifications}
+              onRead={(id) => void markRead(id)}
+              onReadAll={() => void markAllRead()}
+              compact
+            />
+          </Card>
+        </div>
+      )}
 
       {/* requirement and language detail */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
